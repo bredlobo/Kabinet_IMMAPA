@@ -1,0 +1,152 @@
+export type ProkerStatus =
+  | 'Belum berjalan'
+  | 'Sedang berjalan'
+  | 'Selesai'
+  | 'Batal'
+
+export type Role =
+  | 'KETUA'
+  | 'WAKIL'
+  | 'SEKUM'
+  | 'BENDUM'
+  | 'KADIV'
+  | 'SEKDIV'
+  | 'BENDIV'
+  | 'PANITIA'
+  | 'ANGGOTA'
+
+export type UnitType = 'INTI' | 'DIVISI' | 'EVENT'
+
+export type Action =
+  | 'proker.add'
+  | 'proker.status'
+  | 'surat.approve'
+  | 'finance.add'
+  | 'mom.add'
+  | 'settings'
+  | 'export'
+  | 'rapat.add'
+  | 'surat.submit'
+  | 'sekum'
+
+export interface Membership {
+  unitId: string
+  role: Role
+}
+
+export interface User {
+  nim: string
+  nama: string
+  memberships: Membership[]
+  mustChangePassword?: boolean
+}
+
+export interface Unit {
+  id: string
+  nama: string
+  type: UnitType
+}
+
+export interface Period {
+  id: string
+  label: string
+  active: boolean
+}
+
+export interface Proker {
+  id: string
+  nama: string
+  unitId: string
+  mulai: string | null
+  selesai: string | null
+  tempat: 'Dalam kampus' | 'Luar kampus'
+  status: ProkerStatus
+}
+
+export type SuratStatus = 'Direview' | 'Revisi' | 'Selesai' | 'Batal'
+
+export interface Surat {
+  id: string
+  jenis: string
+  perihal: string
+  unitId: string
+  tujuan: string
+  ket: string
+  status: SuratStatus
+  nomor?: string
+  catatan?: string
+  pdf?: string
+  fileName?: string
+  fileUrl?: string
+  revisiKe?: number
+  by: string
+  tgl: string
+}
+
+export interface Task {
+  nama: string
+  pj: string
+  tenggat: string
+  selesai: boolean
+}
+
+export interface Mom {
+  id: string
+  nomor: string
+  jenis: string
+  tgl: string
+  tempat: string
+  unitId: string
+  hadir: string[]
+  izin?: string[]
+  tanpaKeterangan?: string[]
+  agenda: string
+  agendaItems?: string[]
+  bahas: string
+  putusan: string
+  tasks: Task[]
+  by: string
+  rapatId?: string
+}
+
+export interface Rapat {
+  id: string
+  judul: string
+  tgl: string
+  unitId: string
+  tempat: string
+}
+
+export interface Transaksi {
+  id: string
+  unitId: string
+  prokerId: string
+  tipe: 'Masuk' | 'Keluar'
+  sumber: string
+  tgl: string
+  nominal: number
+  ket: string
+  nota: string
+}
+
+export interface Member {
+  nim: string
+  nama: string
+  jabatan: string[]
+  aktif: boolean
+}
+
+export interface ActivityLog {
+  at: string
+  by: string
+  aksi: string
+  modul: string
+}
+
+export interface MasterItem {
+  nama: string
+  aktif: boolean
+  dipakai: boolean
+}
+
+export type MasterItemKey = 'js' | 'jr' | 'sd'

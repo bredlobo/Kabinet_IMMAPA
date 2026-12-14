@@ -1,0 +1,192 @@
+import { useState, type ChangeEvent } from 'react'
+import { Field, Modal } from '../../components/ui'
+import { useStore } from '../../context/StoreContext'
+import type { Proker } from '../../types'
+import { compressImage, type CompressedImage } from '../../utils/image'
+
+interface TransaksiFormModalProps {
+  unitId: string
+  prokers: Proker[]
+  by: string
+  onClose: () => void
+}
+
+export function TransaksiFormModal({
+  unitId,
+  prokers,
+  by,
+  onClose,
+}: TransaksiFormModalProps) {
+  const store = useStore()
+
+  const [form, setForm] = useState({
+    tipe: 'Keluar' as 'Masuk' | 'Keluar',
+    sumber: 'DAP',
+    tgl: '',
+    nominal: '',
+    ket: '',
+    prokerId: prokers[0]?.id || '',
+  })
+  const [image, setImage] = useState<CompressedImage | null>(null)
+  const [submitted, setSubmitted] = useState(false)
+  const [newSumber, setNewSumber] = useState('')
+
+  const errors: Partial<Record<'tgl' | 'nominal' | 'ket' | 'nota', string>> = {}
+  if (!form.tgl) errors.tgl = 'Tanggal wajib'
+  if (!(Number(form.nominal) > 0)) errors.nominal = 'Nominal harus lebih dari 0'
+  if (!form.ket.trim()) errors.ket = 'Keterangan wajib diisi'
+  if (!image) errors.nota = 'Foto nota wajib diunggah'
+
+  const updateField =
+    (key: keyof typeof form) =>
+    (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+      setForm((prev) => ({ ...prev, [key]: e.target.value }))
+
+  const handleSubmit = () => {
+    setSubmitted(true)
+    if (Object.keys(errors).length > 0 || !image) return
+
+    store.addTrx(
+      {
+        unitId,
+        prokerId: form.prokerId,
+        tipe: form.tipe,
+        sumber: form.sumber,
+        tgl: form.tgl,
+        nominal: Number(form.nominal),
+        ket: form.ket,
+        nota: image.url,
+      },
+      by,
+    )
+    onClose()
+  }
+
+  return (
+    <Modal title="Catat Transaksi" onClose={onClose}>
+      <Field label="Tipe">
+        <select
+          className="input"
+          value={form.tipe}
+          onChange={updateField('tipe')}
+        >
+          <option>Masuk</option>
+          <option>Keluar</option>
+        </select>
+      </Field>
+
+      {unitId !== 'bendahara' && (
+        <Field label="Proker">
+          <select
+            className="input"
+            value={form.prokerId}
+            onChange={updateField('prokerId')}
+          >
+            {prokers.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.nama}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
+
+      <Field label="Sumber Dana">
+        <div className="flex gap-2">
+          <select
+            className="input"
+            value={form.sumber}
+            onChange={updateField('sumber')}
+          >
+            {store.sumber
+              .filter((x) => x.aktif)
+              .map((x) => (
+                <option key={x.nama}>{x.nama}</option>
+              ))}
+          </select>
+          <input
+            aria-label="Sumber baru"
+            placeholder="+ baru"
+            className="input"
+            value={newSumber}
+            onChange={(e) => setNewSumber(e.target.value)}
+          />
+          <button
+            className="btn btn-ghost"
+            onClick={() => {
+              if (!newSumber.trim()) return
+              const trimmed = newSumber.trim()
+              store.addItem('sd', trimmed)
+              setForm((prev) => ({ ...prev, sumber: trimmed }))
+              setNewSumber('')
+            }}
+          >
+            Tambah
+          </button>
+        </div>
+      </Field>
+
+      <Field label="Tanggal" err={submitted ? errors.tgl : ''}>
+        <input
+          type="date"
+          className="input"
+          value={form.tgl}
+          onChange={updateField('tgl')}
+        />
+      </Field>
+
+      <Field label="Nominal (Rp)" err={submitted ? errors.nominal : ''}>
+        <input
+          inputMode="numeric"
+          className="input num"
+          value={form.nominal}
+          onChange={updateField('nominal')}
+        />
+      </Field>
+
+      <Field label="Keterangan" err={submitted ? errors.ket : ''}>
+        <input
+          className="input"
+          value={form.ket}
+          onChange={updateField('ket')}
+        />
+      </Field>
+
+      <Field label="Foto Nota" err={submitted ? errors.nota : ''}>
+        <input
+          type="file"
+          accept="image/*"
+          className="input pt-2"
+          onChange={async (e) => {
+            const file = e.target.files?.[0]
+            if (file) setImage(await compressImage(file))
+          }}
+        />
+      </Field>
+
+      {image && (
+        <div>
+          <img
+            src={image.url}
+            alt="Pratinjau nota"
+            className="max-h-40 rounded-xl"
+          />
+          <p className="text-xs text-muted num">
+            Dikompresi {(image.before / 1024).toFixed(0)} KB →{' '}
+            {(image.after / 1024).toFixed(0)} KB
+          </p>
+        </div>
+      )}
+
+      {submitted && Object.keys(errors).length > 0 && (
+        <p role="alert" className="text-accent font-semibold text-sm mt-2">
+          Lengkapi {Object.keys(errors).length} isian yang wajib.
+        </p>
+      )}
+
+      <button className="btn w-full mt-3" onClick={handleSubmit}>
+        Simpan
+      </button>
+    </Modal>
+  )
+}
