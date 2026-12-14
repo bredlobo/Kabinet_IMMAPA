@@ -30,7 +30,7 @@ export function MomPanel({ unitId }: MomPanelProps) {
             Klik item MOM untuk membuka &amp; mengisi halaman notulensi lengkap
           </p>
         </div>
-        {can('mom.add') && (
+        {can('mom.add', unitId) && (
           <button className="btn-crimson" onClick={() => setFormInit({})}>
             <Plus size={17} />
             Buat MOM

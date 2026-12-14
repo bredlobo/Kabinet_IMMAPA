@@ -51,7 +51,7 @@ export function TransaksiFormModal({
         unitId,
         prokerId: form.prokerId,
         tipe: form.tipe,
-        sumber: form.sumber,
+        sumber: form.tipe === 'Masuk' ? form.sumber : '',
         tgl: form.tgl,
         nominal: Number(form.nominal),
         ket: form.ket,
@@ -91,40 +91,43 @@ export function TransaksiFormModal({
         </Field>
       )}
 
-      <Field label="Sumber Dana">
-        <div className="flex gap-2">
-          <select
-            className="input"
-            value={form.sumber}
-            onChange={updateField('sumber')}
-          >
-            {store.sumber
-              .filter((x) => x.aktif)
-              .map((x) => (
-                <option key={x.nama}>{x.nama}</option>
-              ))}
-          </select>
-          <input
-            aria-label="Sumber baru"
-            placeholder="+ baru"
-            className="input"
-            value={newSumber}
-            onChange={(e) => setNewSumber(e.target.value)}
-          />
-          <button
-            className="btn btn-ghost"
-            onClick={() => {
-              if (!newSumber.trim()) return
-              const trimmed = newSumber.trim()
-              store.addItem('sd', trimmed)
-              setForm((prev) => ({ ...prev, sumber: trimmed }))
-              setNewSumber('')
-            }}
-          >
-            Tambah
-          </button>
-        </div>
-      </Field>
+      {form.tipe === 'Masuk' && (
+        <Field label="Sumber Dana">
+          <div className="flex gap-2">
+            <select
+              className="input"
+              value={form.sumber}
+              onChange={updateField('sumber')}
+            >
+              {store.sumber
+                .filter((x) => x.aktif)
+                .map((x) => (
+                  <option key={x.nama}>{x.nama}</option>
+                ))}
+            </select>
+            <input
+              aria-label="Sumber baru"
+              placeholder="+ baru"
+              className="input"
+              value={newSumber}
+              onChange={(e) => setNewSumber(e.target.value)}
+            />
+            <button
+              type="button"
+              className="btn-ghost shrink-0"
+              onClick={() => {
+                if (!newSumber.trim()) return
+                const trimmed = newSumber.trim()
+                store.addItem('sd', trimmed)
+                setForm((prev) => ({ ...prev, sumber: trimmed }))
+                setNewSumber('')
+              }}
+            >
+              Tambah
+            </button>
+          </div>
+        </Field>
+      )}
 
       <Field label="Tanggal" err={submitted ? errors.tgl : ''}>
         <input

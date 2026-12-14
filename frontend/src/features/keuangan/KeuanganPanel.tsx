@@ -36,7 +36,7 @@ export function KeuanganPanel({ unitId }: KeuanganPanelProps) {
       rows.map((t) => ({
         Tanggal: t.tgl,
         Tipe: t.tipe,
-        Sumber: t.sumber,
+        Sumber: t.tipe === 'Masuk' ? t.sumber : '-',
         Nominal: t.nominal,
         Keterangan: t.ket,
       })),
@@ -50,7 +50,7 @@ export function KeuanganPanel({ unitId }: KeuanganPanelProps) {
         <h2 className="font-bold mr-auto">
           {unitId === 'bendahara' ? 'Kas Kabinet' : 'Dana Proker'}
         </h2>
-        {can('finance.add') && (
+        {can('finance.add', unitId) && (
           <button className="btn" onClick={() => setFormOpen(true)}>
             <Plus size={18} />
             Catat Transaksi
@@ -108,7 +108,8 @@ export function KeuanganPanel({ unitId }: KeuanganPanelProps) {
               {trx.ket}
               <br />
               <span className="text-xs text-muted">
-                {trx.tgl} · {trx.sumber}
+                {trx.tgl}
+                {trx.tipe === 'Masuk' && trx.sumber ? ` · ${trx.sumber}` : ''}
               </span>
             </span>
             <span

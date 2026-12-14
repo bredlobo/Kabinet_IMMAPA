@@ -9,7 +9,8 @@ interface AuthContextValue {
   period: string
   setPeriod: (period: string) => void
   readOnly: boolean
-  can: (action: Action) => boolean
+  can: (action: Action, targetUnitId?: string) => boolean
+  canEditUnit: (unitId?: string) => boolean
 }
 
 const AuthContext = createContext<AuthContextValue>(null!)
@@ -25,18 +26,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const currentPeriod = periods.find((p) => p.id === period)
   const readOnly = !currentPeriod?.active
 
-  // Rangkap jabatan: izin diberikan jika SALAH SATU membership memenuhi syarat
-  const can = (action: Action): boolean =>
-    !readOnly &&
-    Boolean(
-      user?.memberships.some((membership) =>
-        ROLE_PERMISSIONS[action].includes(membership.role),
-      ),
+  // Izin aksi dengan pengecekan scope unit:
+  // - KETUA_WAKIL (unitId: '*') berlaku di semua unit
+  // - SEKRETARIS_INTI berlaku global untuk aksi kesekretariatan (surat, MOM, rapat, proker)
+  // - DIVISI, CENDRAWAKU, dan BENDAHARA_INTI hanya bisa edit di unit miliknya sendiri
+  const can = (action: Action, targetUnitId?: string): boolean => {
+    if (readOnly || !user) return false
+
+    return user.memberships.some((membership) => {
+      if (!ROLE_PERMISSIONS[action].includes(membership.role)) return false
+      if (!targetUnitId) return true
+      if (membership.unitId === '*') return true
+      if (
+        membership.role === 'SEKRETARIS_INTI' &&
+        action !== 'finance.add'
+      ) {
+        return true
+      }
+      return membership.unitId === targetUnitId
+    })
+  }
+
+  const canEditUnit = (unitId?: string): boolean => {
+    if (readOnly || !user || !unitId) return false
+    return user.memberships.some(
+      (m) =>
+        m.unitId === '*' ||
+        m.unitId === unitId ||
+        (m.role === 'SEKRETARIS_INTI' && unitId !== 'bendahara'),
     )
+  }
 
   return (
     <AuthContext.Provider
-      value={{ user, setUser, period, setPeriod, readOnly, can }}
+      value={{ user, setUser, period, setPeriod, readOnly, can, canEditUnit }}
     >
       {children}
     </AuthContext.Provider>

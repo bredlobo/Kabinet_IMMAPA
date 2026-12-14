@@ -12,11 +12,20 @@ export function RapatFormModal({ onClose }: RapatFormModalProps) {
   const store = useStore()
   const { user } = useAuth()
 
+  const isScopedRole = Boolean(
+    user?.memberships.every(
+      (m) => m.role === 'DIVISI' || m.role === 'CENDRAWAKU',
+    ),
+  )
+  const allowedUnits = isScopedRole
+    ? units.filter((u) => user!.memberships.some((m) => m.unitId === u.id))
+    : units
+
   const [form, setForm] = useState({
     judul: '',
     tgl: '',
     tempat: '',
-    unitId: 'internal',
+    unitId: allowedUnits[0]?.id || 'internal',
   })
   const [error, setError] = useState('')
 
@@ -60,9 +69,10 @@ export function RapatFormModal({ onClose }: RapatFormModalProps) {
         <select
           className="input"
           value={form.unitId}
+          disabled={allowedUnits.length === 1}
           onChange={(e) => setForm({ ...form, unitId: e.target.value })}
         >
-          {units.map((u) => (
+          {allowedUnits.map((u) => (
             <option key={u.id} value={u.id}>
               {u.nama}
             </option>

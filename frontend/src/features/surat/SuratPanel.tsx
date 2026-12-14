@@ -65,7 +65,7 @@ export function SuratPanel({ unitId }: SuratPanelProps) {
         <h2 className="font-head font-bold text-lg text-white mr-auto">
           Surat
         </h2>
-        {!isSekretarisView && can('surat.submit') && (
+        {!isSekretarisView && can('surat.submit', unitId) && (
           <button className="btn-crimson" onClick={() => setFormOpen(true)}>
             <Plus size={18} />
             Upload &amp; Ajukan Surat

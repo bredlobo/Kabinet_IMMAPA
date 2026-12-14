@@ -23,10 +23,21 @@ export function SuratFormModal({ unitId, onClose }: SuratFormModalProps) {
   const { user } = useAuth()
   const { notify } = useToast()
 
+  const isScopedRole = Boolean(
+    user?.memberships.every(
+      (m) => m.role === 'DIVISI' || m.role === 'CENDRAWAKU',
+    ),
+  )
+  const allowedUnits = isScopedRole
+    ? units.filter((u) => user!.memberships.some((m) => m.unitId === u.id))
+    : units
+
   const [form, setForm] = useState({
     jenis: '',
     perihal: '',
-    unitId: unitId || 'internal',
+    unitId: allowedUnits.some((u) => u.id === unitId)
+      ? unitId!
+      : allowedUnits[0]?.id || 'internal',
     tujuan: '',
     ket: '',
   })
@@ -118,9 +129,10 @@ export function SuratFormModal({ unitId, onClose }: SuratFormModalProps) {
         <select
           className="input"
           value={form.unitId}
+          disabled={allowedUnits.length === 1}
           onChange={updateField('unitId')}
         >
-          {units.map((unit) => (
+          {allowedUnits.map((unit) => (
             <option key={unit.id} value={unit.id}>
               {unit.nama}
             </option>

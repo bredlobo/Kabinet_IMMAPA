@@ -35,7 +35,7 @@ export function SuratDivisiModal({ id, onClose }: SuratDivisiModalProps) {
 
   if (!surat) return null
 
-  const canSubmit = can('surat.submit')
+  const canSubmit = can('surat.submit', surat.unitId)
   const unitName =
     units.find((u) => u.id === surat.unitId)?.nama ?? surat.unitId
 

@@ -35,9 +35,10 @@ export function MomDetailPage() {
   const { notify } = useToast()
 
   const mom = store.mom.find((item) => item.id === momId)
+  const isReadOnly = readOnly || (mom ? !can('mom.add', mom.unitId) : true)
 
   const canEditNomor = Boolean(
-    !readOnly &&
+    !isReadOnly &&
       user?.memberships.some((m) =>
         ['KETUA_WAKIL', 'SEKRETARIS_INTI'].includes(m.role),
       ),
@@ -166,7 +167,7 @@ export function MomDetailPage() {
             <span className="text-xs font-mono font-semibold px-3 py-1 rounded-full bg-maroon-500/20 border border-maroon-300/35 text-maroon-300">
               Rapat {mom.jenis}
             </span>
-            {!readOnly && can('mom.add') && (
+            {!isReadOnly && (
               <button onClick={handleSave} className="btn-crimson !min-h-[38px]">
                 <Save size={15} />
                 Simpan Notulensi
@@ -237,7 +238,7 @@ export function MomDetailPage() {
             <label className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white/[0.04] border border-white/10">
               <MapPin size={14} className="text-navy-400 shrink-0" />
               <input
-                disabled={readOnly}
+                disabled={isReadOnly}
                 value={tempat}
                 onChange={(e) => setTempat(e.target.value)}
                 placeholder="Tempat rapat..."
@@ -274,7 +275,7 @@ export function MomDetailPage() {
         </div>
 
         {/* Quick Add Attendance Bar */}
-        {!readOnly && (
+        {!isReadOnly && (
           <div className="flex flex-col sm:flex-row gap-2">
             <input
               list="mom-member-suggestions"
@@ -340,7 +341,7 @@ export function MomDetailPage() {
                       <span className="num text-white/45 mr-1.5">{i + 1}.</span>
                       {name}
                     </span>
-                    {!readOnly && (
+                    {!isReadOnly && (
                       <button
                         onClick={() => removeFromBucket(name, 'hadir')}
                         aria-label={`Hapus ${name}`}
@@ -374,7 +375,7 @@ export function MomDetailPage() {
                       <span className="num text-white/45 mr-1.5">{i + 1}.</span>
                       {name}
                     </span>
-                    {!readOnly && (
+                    {!isReadOnly && (
                       <button
                         onClick={() => removeFromBucket(name, 'izin')}
                         aria-label={`Hapus ${name}`}
@@ -408,7 +409,7 @@ export function MomDetailPage() {
                       <span className="num text-white/45 mr-1.5">{i + 1}.</span>
                       {name}
                     </span>
-                    {!readOnly && (
+                    {!isReadOnly && (
                       <button
                         onClick={() =>
                           removeFromBucket(name, 'tanpaKeterangan')
@@ -434,7 +435,7 @@ export function MomDetailPage() {
             <ClipboardList size={18} className="text-navy-400" />
             Agenda
           </h2>
-          {!readOnly && (
+          {!isReadOnly && (
             <button
               type="button"
               onClick={() => setAgendaItems((prev) => [...prev, ''])}
@@ -453,7 +454,7 @@ export function MomDetailPage() {
                 {idx + 1}
               </span>
               <input
-                disabled={readOnly}
+                disabled={isReadOnly}
                 className="input flex-1"
                 placeholder={`Poin agenda ke-${idx + 1}...`}
                 value={item}
@@ -463,7 +464,7 @@ export function MomDetailPage() {
                   )
                 }
               />
-              {!readOnly && agendaItems.length > 1 && (
+              {!isReadOnly && agendaItems.length > 1 && (
                 <button
                   type="button"
                   onClick={() =>
@@ -493,7 +494,7 @@ export function MomDetailPage() {
         </div>
 
         <textarea
-          disabled={readOnly}
+          disabled={isReadOnly}
           rows={8}
           className="input leading-relaxed py-3 resize-y min-h-[180px]"
           placeholder="Tulis poin-poin diskusi, keputusan, dan catatan penting rapat di sini..."
@@ -515,7 +516,7 @@ export function MomDetailPage() {
               Saya) dan Kalender
             </p>
           </div>
-          {!readOnly && (
+          {!isReadOnly && (
             <button
               type="button"
               onClick={() =>
@@ -546,7 +547,7 @@ export function MomDetailPage() {
               >
                 <button
                   type="button"
-                  disabled={readOnly}
+                  disabled={isReadOnly}
                   onClick={() => updateTask(idx, { selesai: !task.selesai })}
                   aria-label="Tandai selesai"
                   className={`w-8 h-8 rounded-lg border-2 grid place-items-center transition-colors ${
@@ -559,7 +560,7 @@ export function MomDetailPage() {
                 </button>
 
                 <input
-                  disabled={readOnly}
+                  disabled={isReadOnly}
                   className={`input ${task.selesai ? 'line-through text-white/45' : ''}`}
                   placeholder="Deskripsi tindak lanjut..."
                   value={task.nama}
@@ -567,7 +568,7 @@ export function MomDetailPage() {
                 />
 
                 <select
-                  disabled={readOnly}
+                  disabled={isReadOnly}
                   aria-label="Penanggung jawab"
                   className="input"
                   value={task.pj}
@@ -582,7 +583,7 @@ export function MomDetailPage() {
                 </select>
 
                 <input
-                  disabled={readOnly}
+                  disabled={isReadOnly}
                   type="date"
                   aria-label="Tenggat"
                   className="input num"
@@ -590,7 +591,7 @@ export function MomDetailPage() {
                   onChange={(e) => updateTask(idx, { tenggat: e.target.value })}
                 />
 
-                {!readOnly && (
+                {!isReadOnly && (
                   <button
                     type="button"
                     onClick={() =>

@@ -27,11 +27,11 @@
      3. Saat status **`Revisi`**, Divisi mengunggah **file pengganti** di entri surat yang sama (tidak menumpuk jadi surat baru) lalu klik **Ganti File & Ajukan Kembali** → status kembali ke **`Direview`**.
      4. Saat status **`Selesai`**, surat tetap tersimpan rapi di **kedua dashboard** (Sekretaris & Divisi terkait).
 6. **Role Disederhanakan (5 Role Utama)**:
-   - `KETUA_WAKIL` (Ketua & Wakil)
-   - `SEKRETARIS_INTI` (Sekretaris Inti)
-   - `BENDAHARA_INTI` (Bendahara Inti)
-   - `DIVISI` (Masing-masing Divisi: Seni Budaya, Pengabdian Masyarakat, Eksternal, Internal, Bisnis & Kreatif)
-   - `CENDRAWAKU` (Event Cendrawaku)
+   - `KETUA_WAKIL` (Ketua & Wakil) — akses penuh semua unit
+   - `SEKRETARIS_INTI` (Sekretaris Inti) — cek/ubah status surat, ubah No. Surat & MOM, buat/edit MOM
+   - `BENDAHARA_INTI` (Bendahara Inti) — kelola Kas Kabinet
+   - `DIVISI` (Masing-masing Divisi: Seni Budaya, Pengabdian Masyarakat, Eksternal, Internal, Bisnis & Kreatif) — hanya bisa mengedit di **divisi miliknya sendiri** (halaman divisi lain hanya lihat saja)
+   - `CENDRAWAKU` (Event Cendrawaku) — hanya bisa mengedit di **halaman Cendrawaku saja** (halaman divisi lain hanya lihat saja)
 7. **Struktur Repo**: Dipisah menjadi `frontend/` (React + Vite + TypeScript) dan `backend/` (kerangka NestJS + PostgreSQL siap isi).
 
 ---

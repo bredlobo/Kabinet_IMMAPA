@@ -1,5 +1,6 @@
 import { useParams } from 'react-router-dom'
-import { Sparkles } from 'lucide-react'
+import { Eye, Sparkles } from 'lucide-react'
+import { useAuth } from '../context/AuthContext'
 import { units } from '../data/mock'
 import { KeuanganPanel } from '../features/keuangan/KeuanganPanel'
 import { MomPanel } from '../features/mom/MomPanel'
@@ -9,11 +10,13 @@ import { SuratPanel } from '../features/surat/SuratPanel'
 
 export function UnitPage() {
   const { unitId } = useParams()
+  const { canEditUnit } = useAuth()
   const unit = units.find((item) => item.id === unitId)
 
   const isSekretaris = unitId === 'sekretaris'
   const isBendahara = unitId === 'bendahara'
   const isEvent = unit?.type === 'EVENT'
+  const editable = canEditUnit(unitId)
 
   return (
     <div className="space-y-5">
@@ -31,8 +34,15 @@ export function UnitPage() {
             {unit?.nama ?? 'Unit'}
           </h1>
         </div>
-        <span className="text-xs font-mono font-semibold px-3 py-1 rounded-full bg-white/[0.06] border border-white/15 text-navy-200">
-          Workspace Aktif
+        <span
+          className={`inline-flex items-center gap-1.5 text-xs font-mono font-semibold px-3 py-1 rounded-full border ${
+            editable
+              ? 'bg-white/[0.06] border-white/15 text-navy-200'
+              : 'bg-maroon-500/15 border-maroon-300/35 text-maroon-300'
+          }`}
+        >
+          {!editable && <Eye size={13} />}
+          {editable ? 'Workspace Aktif' : 'Mode Lihat Saja'}
         </span>
       </div>
 
