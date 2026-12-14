@@ -36,7 +36,7 @@ export function UnitPage() {
         </span>
       </div>
 
-      {/* No. Surat terlihat di semua dashboard (Sekretaris, Bendahara, Divisi, Cendrawaku) */}
+      {/* No. Surat & No. MOM (satu urutan bersama untuk Kabinet, Inti, dan Cendrawaku) */}
       <NomorSuratBar />
 
       <ProkerTable unitId={unitId} />

@@ -70,10 +70,13 @@ export function PengaturanPage() {
 
   const tabs = [
     ...(hasFullSettings ? ['Anggota'] : []),
-    ...(hasFullSettings || roles.includes('SEKUM')
+    ...(hasFullSettings || roles.includes('SEKRETARIS_INTI')
       ? ['Jenis Surat', 'Jenis Rapat']
       : []),
-    ...(hasFullSettings || roles.includes('BENDUM') || roles.includes('BENDIV')
+    ...(hasFullSettings ||
+    roles.includes('BENDAHARA_INTI') ||
+    roles.includes('DIVISI') ||
+    roles.includes('CENDRAWAKU')
       ? ['Sumber Dana']
       : []),
     ...(hasFullSettings ? ['Periode', 'Riwayat Aktivitas'] : []),

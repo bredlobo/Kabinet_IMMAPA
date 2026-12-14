@@ -49,7 +49,7 @@ export function MomFormModal({
 
   const canEditFullNomor = Boolean(
     user?.memberships.some((m) =>
-      ['KETUA', 'WAKIL', 'SEKUM', 'SEKDIV'].includes(m.role),
+      ['KETUA_WAKIL', 'SEKRETARIS_INTI'].includes(m.role),
     ),
   )
 

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Check, Copy, FileText, Hash, Pencil, X } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useStore } from '../../context/StoreContext'
@@ -20,6 +20,11 @@ function CounterTile({
   const { notify } = useToast()
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(value)
+
+  useEffect(() => {
+    setDraft(value)
+    setEditing(false)
+  }, [value])
 
   const handleCopy = () => {
     navigator.clipboard?.writeText(value)
@@ -113,22 +118,22 @@ export function NomorSuratBar() {
   const canEditNomor = Boolean(
     !readOnly &&
       user?.memberships.some((m) =>
-        ['KETUA', 'WAKIL', 'SEKUM', 'SEKDIV'].includes(m.role),
+        ['KETUA_WAKIL', 'SEKRETARIS_INTI'].includes(m.role),
       ),
   )
 
-  const formattedSurat = String(store.nomorMasukSekretaris).padStart(3, '0')
+  const formattedSurat = String(store.nomorSurat).padStart(3, '0')
   const formattedMom = String(store.nomorMom).padStart(3, '0')
 
   return (
     <div className="grid sm:grid-cols-2 gap-3">
       <CounterTile
-        label="No. Surat (Masuk Sekretaris)"
+        label="No. Surat (Kabinet · Inti · Cendrawaku)"
         value={formattedSurat}
         icon={Hash}
         canEdit={canEditNomor}
         onSave={(parsed) => {
-          store.setNomorMasukManual(parsed, user!.nama)
+          store.setNomorSuratManual(parsed, user!.nama)
           notify(
             `No. Surat diperbarui ke ${String(parsed).padStart(3, '0')}`,
             'success',
@@ -137,7 +142,7 @@ export function NomorSuratBar() {
       />
 
       <CounterTile
-        label="No. Surat MOM (Terpisah)"
+        label="No. MOM (Kabinet · Inti · Cendrawaku)"
         value={formattedMom}
         icon={FileText}
         canEdit={canEditNomor}

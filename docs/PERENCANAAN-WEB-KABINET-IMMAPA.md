@@ -14,9 +14,9 @@
    - Form popup pembuatan MOM hanya berisi **4 field inti**: **Jenis Rapat**, **Tanggal**, **Pembuat (Notulis)**, dan **No. Surat**.
    - **Pengisian No. Surat**: nomor urut diisi **manual**, sedangkan kode bulan romawi & tahun (`/MOM/IMMAPA/<BULAN_ROMAWI>/<TAHUN>`) otomatis diambil dari **Tanggal** di atas. Format umum nomor surat langsung terlihat oleh semua anggota, sementara **Ketua, Wakil, dan Sekretaris** dapat mengubah format/isi nomor surat secara langsung.
    - Setelah klik **Buat & Buka Notulensi**, langsung diarahkan ke halaman notulensi modern (`/app/mom/:momId`) yang berisi: **Daftar Hadir** (*Hadir*, *Izin*, *Tanpa Keterangan*), **Agenda**, **Pembahasan**, dan **Tindak Lanjut**.
-5. **No. Surat & No. MOM Terpisah + Alur Upload/Revisi Surat Divisi**:
-   - **No. Surat** dan **No. MOM** memiliki **urutan nomor masing-masing (terpisah)**.
-   - Widget keduanya tampil di **semua dashboard** (Beranda, Sekretaris, Bendahara, seluruh Divisi, dan Cendrawaku) dengan tampilan **hanya angka urut 3 digit** (contoh: `002` untuk Surat masuk Sekretaris, `001` untuk MOM).
+5. **No. Surat & No. MOM Bersama (Kabinet, Inti, Cendrawaku) + Alur Surat**:
+   - **No. Surat** dan **No. MOM** masing-masing memiliki **1 urutan bersama yang sama** untuk seluruh **Kabinet, Inti, dan Cendrawaku** (No. Surat sendiri, No. MOM sendiri).
+   - Widget keduanya tampil di **semua dashboard** (Beranda, Sekretaris, Bendahara, seluruh Divisi, dan Cendrawaku) dengan tampilan **hanya angka urut 3 digit**.
    - Hanya **Ketua, Wakil, dan Sekretaris** yang dapat mengubah angka No. Surat maupun No. MOM secara manual.
    - **Jenis Surat Pengajuan**: bisa diisi sendiri secara bebas oleh pengaju (dengan saran cepat seperti *Proposal*, *LPJ*, *TAK*, *Surat Peminjaman*, *Undangan*, *Dispensasi*, dll.).
    - **Alur Status Surat Divisi → Sekretaris**:
@@ -26,7 +26,13 @@
         - Jika sudah benar → Sekretaris langsung ubah status menjadi **`Selesai`**.
      3. Saat status **`Revisi`**, Divisi mengunggah **file pengganti** di entri surat yang sama (tidak menumpuk jadi surat baru) lalu klik **Ganti File & Ajukan Kembali** → status kembali ke **`Direview`**.
      4. Saat status **`Selesai`**, surat tetap tersimpan rapi di **kedua dashboard** (Sekretaris & Divisi terkait).
-6. **Struktur Repo**: Dipisah menjadi `frontend/` (React + Vite + TypeScript) dan `backend/` (kerangka NestJS + PostgreSQL siap isi).
+6. **Role Disederhanakan (5 Role Utama)**:
+   - `KETUA_WAKIL` (Ketua & Wakil)
+   - `SEKRETARIS_INTI` (Sekretaris Inti)
+   - `BENDAHARA_INTI` (Bendahara Inti)
+   - `DIVISI` (Masing-masing Divisi: Seni Budaya, Pengabdian Masyarakat, Eksternal, Internal, Bisnis & Kreatif)
+   - `CENDRAWAKU` (Event Cendrawaku)
+7. **Struktur Repo**: Dipisah menjadi `frontend/` (React + Vite + TypeScript) dan `backend/` (kerangka NestJS + PostgreSQL siap isi).
 
 ---
 

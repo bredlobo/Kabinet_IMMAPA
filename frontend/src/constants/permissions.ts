@@ -1,26 +1,36 @@
 import type { Action, ProkerStatus, Role, SuratStatus } from '../types'
 
+export const ROLE_LABELS: Record<Role, string> = {
+  KETUA_WAKIL: 'Ketua & Wakil',
+  SEKRETARIS_INTI: 'Sekretaris Inti',
+  BENDAHARA_INTI: 'Bendahara Inti',
+  DIVISI: 'Divisi',
+  CENDRAWAKU: 'Cendrawaku',
+}
+
 export const ROLE_PERMISSIONS: Record<Action, Role[]> = {
-  'proker.add': ['KETUA', 'WAKIL', 'SEKUM'],
-  'proker.status': ['KETUA', 'WAKIL'],
-  'surat.approve': ['KETUA', 'WAKIL', 'SEKUM'],
-  'finance.add': ['KETUA', 'WAKIL', 'BENDUM', 'BENDIV'],
+  'proker.add': ['KETUA_WAKIL', 'SEKRETARIS_INTI'],
+  'proker.status': ['KETUA_WAKIL'],
+  'surat.approve': ['KETUA_WAKIL', 'SEKRETARIS_INTI'],
+  'surat.submit': ['KETUA_WAKIL', 'SEKRETARIS_INTI', 'DIVISI', 'CENDRAWAKU'],
+  sekum: ['KETUA_WAKIL', 'SEKRETARIS_INTI'],
+  'finance.add': ['KETUA_WAKIL', 'BENDAHARA_INTI', 'DIVISI', 'CENDRAWAKU'],
   'mom.add': [
-    'KETUA',
-    'WAKIL',
-    'SEKUM',
-    'KADIV',
-    'SEKDIV',
-    'BENDIV',
-    'PANITIA',
-    'ANGGOTA',
-    'BENDUM',
+    'KETUA_WAKIL',
+    'SEKRETARIS_INTI',
+    'BENDAHARA_INTI',
+    'DIVISI',
+    'CENDRAWAKU',
   ],
-  settings: ['KETUA', 'WAKIL'],
-  'rapat.add': ['KETUA', 'WAKIL', 'SEKUM', 'KADIV', 'SEKDIV'],
-  'surat.submit': ['KETUA', 'WAKIL', 'SEKUM', 'SEKDIV'],
-  sekum: ['KETUA', 'WAKIL', 'SEKUM'],
-  export: ['KETUA', 'WAKIL', 'SEKUM', 'BENDUM', 'KADIV', 'SEKDIV', 'BENDIV'],
+  'rapat.add': ['KETUA_WAKIL', 'SEKRETARIS_INTI', 'DIVISI', 'CENDRAWAKU'],
+  settings: ['KETUA_WAKIL'],
+  export: [
+    'KETUA_WAKIL',
+    'SEKRETARIS_INTI',
+    'BENDAHARA_INTI',
+    'DIVISI',
+    'CENDRAWAKU',
+  ],
 }
 
 export const PROKER_STATUS_LIST: ProkerStatus[] = [

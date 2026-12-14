@@ -5,15 +5,11 @@ export type ProkerStatus =
   | 'Batal'
 
 export type Role =
-  | 'KETUA'
-  | 'WAKIL'
-  | 'SEKUM'
-  | 'BENDUM'
-  | 'KADIV'
-  | 'SEKDIV'
-  | 'BENDIV'
-  | 'PANITIA'
-  | 'ANGGOTA'
+  | 'KETUA_WAKIL'
+  | 'SEKRETARIS_INTI'
+  | 'BENDAHARA_INTI'
+  | 'DIVISI'
+  | 'CENDRAWAKU'
 
 export type UnitType = 'INTI' | 'DIVISI' | 'EVENT'
 

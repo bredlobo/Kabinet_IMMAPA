@@ -34,10 +34,7 @@ function useStoreState() {
   const [jenisRapat, setJenisRapat] = useState<MasterItem[]>(jenisRapatSeed)
   const [sumber, setSumber] = useState<MasterItem[]>(sumberDanaSeed)
   const [log, setLog] = useState<ActivityLog[]>([])
-  const [counter, setCounter] = useState(suratSeed.length + 1)
-  const [nomorMasukSekretaris, setNomorMasukSekretaris] = useState(
-    suratSeed.length,
-  )
+  const [nomorSurat, setNomorSurat] = useState(suratSeed.length)
   const [nomorMom, setNomorMom] = useState(momSeed.length)
 
   const recordLog = (by: string, aksi: string, modul: string) => {
@@ -48,10 +45,8 @@ function useStoreState() {
   }
 
   const generateNomor = (kode: string, tanggal = new Date()): string => {
-    const seq = String(counter).padStart(3, '0')
-    const createdNomor = `${seq}/${kode}/IMMAPA/${ROMAN_MONTHS[tanggal.getMonth()]}/${tanggal.getFullYear()}`
-    setCounter((c) => c + 1)
-    return createdNomor
+    const seq = String(nomorSurat + 1).padStart(3, '0')
+    return `${seq}/${kode}/IMMAPA/${ROMAN_MONTHS[tanggal.getMonth()]}/${tanggal.getFullYear()}`
   }
 
   const getItemSetter = (key: MasterItemKey) => {
@@ -70,15 +65,13 @@ function useStoreState() {
     jenisRapat,
     sumber,
     log,
-    counter,
-    nomorMasukSekretaris,
+    nomorSurat,
     nomorMom,
     recordLog,
 
-    setNomorMasukManual: (angkaBaru: number, by: string) => {
+    setNomorSuratManual: (angkaBaru: number, by: string) => {
       const safe = Math.max(0, Math.floor(angkaBaru))
-      setNomorMasukSekretaris(safe)
-      setCounter(safe + 1)
+      setNomorSurat(safe)
       recordLog(
         by,
         `Mengubah No. Surat menjadi ${String(safe).padStart(3, '0')}`,
@@ -110,7 +103,7 @@ function useStoreState() {
         },
         ...prev,
       ])
-      setNomorMasukSekretaris((n) => n + 1)
+      setNomorSurat((n) => n + 1)
       recordLog(by, `Mengajukan surat: ${payload.perihal}`, 'Surat')
     },
 

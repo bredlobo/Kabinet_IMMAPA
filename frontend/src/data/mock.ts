@@ -59,24 +59,50 @@ export const prokerSeed: Proker[] = [
 ]
 
 export const users: User[] = [
-  { nim: '1101000001', nama: 'Ketua (Demo)', memberships: [{ unitId: '*', role: 'KETUA' }] },
-  { nim: '1101000002', nama: 'Wakil Ketua (Demo)', memberships: [{ unitId: '*', role: 'WAKIL' }] },
-  { nim: '1101000003', nama: 'Sekum (Demo)', memberships: [{ unitId: 'sekretaris', role: 'SEKUM' }] },
-  { nim: '1101000004', nama: 'Bendum (Demo)', memberships: [{ unitId: 'bendahara', role: 'BENDUM' }] },
-  { nim: '1101000005', nama: 'Kadiv Internal (Demo)', memberships: [{ unitId: 'internal', role: 'KADIV' }] },
+  {
+    nim: '1101000001',
+    nama: 'Ketua & Wakil (Demo)',
+    memberships: [{ unitId: '*', role: 'KETUA_WAKIL' }],
+  },
+  {
+    nim: '1101000002',
+    nama: 'Sekretaris Inti (Demo)',
+    memberships: [{ unitId: 'sekretaris', role: 'SEKRETARIS_INTI' }],
+  },
+  {
+    nim: '1101000003',
+    nama: 'Bendahara Inti (Demo)',
+    memberships: [{ unitId: 'bendahara', role: 'BENDAHARA_INTI' }],
+  },
+  {
+    nim: '1101000004',
+    nama: 'Divisi Seni Budaya (Demo)',
+    memberships: [{ unitId: 'senbud', role: 'DIVISI' }],
+  },
+  {
+    nim: '1101000005',
+    nama: 'Divisi Pengmas (Demo)',
+    memberships: [{ unitId: 'pengmas', role: 'DIVISI' }],
+  },
   {
     nim: '1101000006',
-    nama: 'Sekdiv Internal + Bendahara Cendrawaku (Rangkap)',
-    memberships: [
-      { unitId: 'internal', role: 'SEKDIV' },
-      { unitId: 'cendrawaku', role: 'BENDIV' },
-    ],
+    nama: 'Divisi Eksternal (Demo)',
+    memberships: [{ unitId: 'eksternal', role: 'DIVISI' }],
   },
   {
     nim: '1101000007',
-    nama: 'Anggota (Demo)',
-    memberships: [{ unitId: 'senbud', role: 'ANGGOTA' }],
-    mustChangePassword: true,
+    nama: 'Divisi Internal (Demo)',
+    memberships: [{ unitId: 'internal', role: 'DIVISI' }],
+  },
+  {
+    nim: '1101000008',
+    nama: 'Divisi Bisnis & Kreatif (Demo)',
+    memberships: [{ unitId: 'bisnis', role: 'DIVISI' }],
+  },
+  {
+    nim: '1101000009',
+    nama: 'Cendrawaku (Demo)',
+    memberships: [{ unitId: 'cendrawaku', role: 'CENDRAWAKU' }],
   },
 ]
 
@@ -162,11 +188,34 @@ export const transaksiSeed: Transaksi[] = [
 ]
 
 export const membersSeed: Member[] = [
-  { nim: '1101000001', nama: 'Ketua (Demo)', jabatan: ['Ketua'], aktif: true },
   {
-    nim: '1101000006',
-    nama: 'Sekdiv Internal + Bendahara Cendrawaku',
-    jabatan: ['Sekretaris Divisi Internal', 'Bendahara Cendrawaku'],
+    nim: '1101000001',
+    nama: 'Ketua & Wakil (Demo)',
+    jabatan: ['Ketua & Wakil'],
+    aktif: true,
+  },
+  {
+    nim: '1101000002',
+    nama: 'Sekretaris Inti (Demo)',
+    jabatan: ['Sekretaris Inti'],
+    aktif: true,
+  },
+  {
+    nim: '1101000003',
+    nama: 'Bendahara Inti (Demo)',
+    jabatan: ['Bendahara Inti'],
+    aktif: true,
+  },
+  {
+    nim: '1101000007',
+    nama: 'Divisi Internal (Demo)',
+    jabatan: ['Divisi Internal'],
+    aktif: true,
+  },
+  {
+    nim: '1101000009',
+    nama: 'Cendrawaku (Demo)',
+    jabatan: ['Cendrawaku'],
     aktif: true,
   },
 ]
