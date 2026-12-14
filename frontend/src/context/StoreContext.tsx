@@ -47,13 +47,6 @@ function useStoreState() {
     ])
   }
 
-  const previewNomor = (kode: string, dateStr?: string): string => {
-    const tanggal = dateStr ? new Date(dateStr) : new Date()
-    const validDate = Number.isNaN(tanggal.getTime()) ? new Date() : tanggal
-    const seq = String(counter).padStart(3, '0')
-    return `${seq}/${kode}/IMMAPA/${ROMAN_MONTHS[validDate.getMonth()]}/${validDate.getFullYear()}`
-  }
-
   const generateNomor = (kode: string, tanggal = new Date()): string => {
     const seq = String(counter).padStart(3, '0')
     const createdNomor = `${seq}/${kode}/IMMAPA/${ROMAN_MONTHS[tanggal.getMonth()]}/${tanggal.getFullYear()}`
@@ -81,7 +74,6 @@ function useStoreState() {
     nomorMasukSekretaris,
     nomorMom,
     recordLog,
-    previewNomor,
 
     setNomorMasukManual: (angkaBaru: number, by: string) => {
       const safe = Math.max(0, Math.floor(angkaBaru))

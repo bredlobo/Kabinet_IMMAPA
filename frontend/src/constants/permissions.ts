@@ -39,8 +39,6 @@ export const PROKER_STATUS_CLASS: Record<ProkerStatus, string> = {
   Batal: 'bg-maroon-500/20 text-maroon-300 border border-maroon-300/40',
 }
 
-export const SURAT_STEPS: SuratStatus[] = ['Direview', 'Selesai']
-
 export const SURAT_STATUS_LIST: SuratStatus[] = [
   'Direview',
   'Revisi',
