@@ -19,9 +19,11 @@ export function TransaksiFormModal({
 }: TransaksiFormModalProps) {
   const store = useStore()
 
+  const activeSumberList = store.sumber.filter((x) => x.aktif)
+
   const [form, setForm] = useState({
     tipe: 'Keluar' as 'Masuk' | 'Keluar',
-    sumber: 'DAP',
+    sumber: activeSumberList[0]?.nama || '__LAINNYA__',
     tgl: '',
     nominal: '',
     ket: '',
@@ -29,9 +31,18 @@ export function TransaksiFormModal({
   })
   const [image, setImage] = useState<CompressedImage | null>(null)
   const [submitted, setSubmitted] = useState(false)
-  const [newSumber, setNewSumber] = useState('')
+  const [customSumber, setCustomSumber] = useState('')
 
-  const errors: Partial<Record<'tgl' | 'nominal' | 'ket' | 'nota', string>> = {}
+  const errors: Partial<
+    Record<'sumber' | 'tgl' | 'nominal' | 'ket' | 'nota', string>
+  > = {}
+  if (
+    form.tipe === 'Masuk' &&
+    form.sumber === '__LAINNYA__' &&
+    !customSumber.trim()
+  ) {
+    errors.sumber = 'Tulis sumber dana lainnya terlebih dahulu'
+  }
   if (!form.tgl) errors.tgl = 'Tanggal wajib'
   if (!(Number(form.nominal) > 0)) errors.nominal = 'Nominal harus lebih dari 0'
   if (!form.ket.trim()) errors.ket = 'Keterangan wajib diisi'
@@ -46,12 +57,19 @@ export function TransaksiFormModal({
     setSubmitted(true)
     if (Object.keys(errors).length > 0 || !image) return
 
+    const finalSumber =
+      form.tipe === 'Masuk'
+        ? form.sumber === '__LAINNYA__'
+          ? customSumber.trim()
+          : form.sumber
+        : ''
+
     store.addTrx(
       {
         unitId,
         prokerId: form.prokerId,
         tipe: form.tipe,
-        sumber: form.tipe === 'Masuk' ? form.sumber : '',
+        sumber: finalSumber,
         tgl: form.tgl,
         nominal: Number(form.nominal),
         ket: form.ket,
@@ -92,40 +110,27 @@ export function TransaksiFormModal({
       )}
 
       {form.tipe === 'Masuk' && (
-        <Field label="Sumber Dana">
-          <div className="flex gap-2">
-            <select
-              className="input"
-              value={form.sumber}
-              onChange={updateField('sumber')}
-            >
-              {store.sumber
-                .filter((x) => x.aktif)
-                .map((x) => (
-                  <option key={x.nama}>{x.nama}</option>
-                ))}
-            </select>
+        <Field label="Sumber Dana" err={submitted ? errors.sumber : ''}>
+          <select
+            className="input"
+            value={form.sumber}
+            onChange={updateField('sumber')}
+          >
+            {activeSumberList.map((x) => (
+              <option key={x.nama} value={x.nama}>
+                {x.nama}
+              </option>
+            ))}
+            <option value="__LAINNYA__">Lainnya (isi sendiri)</option>
+          </select>
+          {form.sumber === '__LAINNYA__' && (
             <input
-              aria-label="Sumber baru"
-              placeholder="+ baru"
-              className="input"
-              value={newSumber}
-              onChange={(e) => setNewSumber(e.target.value)}
+              className="input mt-2"
+              value={customSumber}
+              onChange={(e) => setCustomSumber(e.target.value)}
+              placeholder="Tulis sumber dana lainnya (mis. Donatur, Sponsor, Kas)..."
             />
-            <button
-              type="button"
-              className="btn-ghost shrink-0"
-              onClick={() => {
-                if (!newSumber.trim()) return
-                const trimmed = newSumber.trim()
-                store.addItem('sd', trimmed)
-                setForm((prev) => ({ ...prev, sumber: trimmed }))
-                setNewSumber('')
-              }}
-            >
-              Tambah
-            </button>
-          </div>
+          )}
         </Field>
       )}
 

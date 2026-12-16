@@ -53,7 +53,8 @@ export function MomFormModal({
     ),
   )
 
-  const [jenis, setJenis] = useState(activeJenisList[0]?.nama || 'Pleno')
+  const [jenis, setJenis] = useState(activeJenisList[0]?.nama || '__LAINNYA__')
+  const [customJenis, setCustomJenis] = useState('')
   const [tgl, setTgl] = useState(
     initialData.tgl || new Date().toISOString().slice(0, 10),
   )
@@ -76,8 +77,14 @@ export function MomFormModal({
   }
 
   const handleSubmit = async () => {
+    const finalJenis = jenis === '__LAINNYA__' ? customJenis.trim() : jenis
     const nextErrors: MomFormErrors = {}
-    if (!jenis) nextErrors.jenis = 'Jenis rapat wajib dipilih'
+    if (!finalJenis) {
+      nextErrors.jenis =
+        jenis === '__LAINNYA__'
+          ? 'Tulis jenis rapat lainnya terlebih dahulu'
+          : 'Jenis rapat wajib dipilih'
+    }
     if (!tgl) nextErrors.tgl = 'Tanggal wajib diisi'
     if (!pembuat.trim()) nextErrors.pembuat = 'Nama pembuat wajib diisi'
     if (customMode) {
@@ -93,14 +100,14 @@ export function MomFormModal({
     try {
       const created = await store.addMom(
         {
-          jenis,
+          jenis: finalJenis,
           tgl,
           tempat: initialData.tempat || '',
           unitId: initialData.unitId || unitId || 'sekretaris',
           hadir: [],
           izin: [],
           tanpaKeterangan: [],
-          agenda: `Rapat ${jenis}`,
+          agenda: `Rapat ${finalJenis}`,
           agendaItems: [''],
           bahas: '',
           putusan: '',
@@ -136,7 +143,16 @@ export function MomFormModal({
               {j.nama}
             </option>
           ))}
+          <option value="__LAINNYA__">Lainnya (isi sendiri)</option>
         </select>
+        {jenis === '__LAINNYA__' && (
+          <input
+            className="input mt-2"
+            value={customJenis}
+            onChange={(e) => setCustomJenis(e.target.value)}
+            placeholder="Tulis jenis rapat lainnya (mis. Rapat Panitia, Evaluasi)..."
+          />
+        )}
       </Field>
 
       <Field label="Tanggal" err={errors.tgl}>

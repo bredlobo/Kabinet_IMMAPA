@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import {
   Link,
   NavLink,
@@ -62,12 +63,14 @@ function SidebarLink({
   to,
   icon: Icon,
   collapsed,
+  mobile,
   onNavigate,
   children,
 }: {
   to: string
   icon: LucideIcon
   collapsed?: boolean
+  mobile?: boolean
   onNavigate?: () => void
   children: ReactNode
 }) {
@@ -78,7 +81,7 @@ function SidebarLink({
       onClick={onNavigate}
       title={collapsed ? String(children) : undefined}
       className={({ isActive }) =>
-        `relative flex items-center gap-3 min-h-[42px] px-3 rounded-xl text-sm font-medium transition-colors ${
+        `relative flex items-center gap-3 min-h-[44px] px-3 rounded-xl text-sm font-medium transition-colors ${
           collapsed ? 'justify-center px-2' : ''
         } ${
           isActive
@@ -89,15 +92,18 @@ function SidebarLink({
     >
       {({ isActive }) => (
         <>
-          {isActive && (
-            <motion.span
-              layoutId={collapsed ? 'tab-collapsed' : 'tab-active'}
-              className="absolute inset-0 bg-gradient-to-r from-navy-600/85 to-navy-800/85 border border-navy-400/40 rounded-xl shadow-[0_0_20px_-6px_rgba(21,121,230,0.6)]"
-              transition={{ type: 'spring', stiffness: 320, damping: 28 }}
-            />
-          )}
+          {isActive &&
+            (mobile ? (
+              <span className="pointer-events-none absolute inset-0 bg-gradient-to-r from-navy-600/85 to-navy-800/85 border border-navy-400/40 rounded-xl shadow-[0_0_20px_-6px_rgba(21,121,230,0.6)]" />
+            ) : (
+              <motion.span
+                layoutId={collapsed ? 'tab-collapsed' : 'tab-active'}
+                className="pointer-events-none absolute inset-0 bg-gradient-to-r from-navy-600/85 to-navy-800/85 border border-navy-400/40 rounded-xl shadow-[0_0_20px_-6px_rgba(21,121,230,0.6)]"
+                transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+              />
+            ))}
           {isActive && !collapsed && (
-            <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-maroon-300" />
+            <span className="pointer-events-none absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-maroon-300" />
           )}
           <Icon size={18} aria-hidden className="relative shrink-0" />
           {!collapsed && <span className="relative truncate">{children}</span>}
@@ -111,11 +117,13 @@ function SidebarGroup({
   type,
   label,
   collapsed,
+  mobile,
   onNavigate,
 }: {
   type: UnitType
   label: string
   collapsed?: boolean
+  mobile?: boolean
   onNavigate?: () => void
 }) {
   const groupUnits = units.filter((u) => u.type === type)
@@ -135,6 +143,7 @@ function SidebarGroup({
             to={`/app/unit/${unit.id}`}
             icon={UNIT_ICONS[unit.id] ?? Users}
             collapsed={collapsed}
+            mobile={mobile}
             onNavigate={onNavigate}
           >
             {unit.nama}
@@ -166,13 +175,18 @@ export function AppShell() {
   ).length
   const unreadCount = notifRead ? 0 : Math.max(1, pendingSuratCount + 1)
 
-  const renderSidebarNav = (isCollapsed: boolean, onNav?: () => void) => (
+  const renderSidebarNav = (
+    isCollapsed: boolean,
+    isMobile = false,
+    onNav?: () => void,
+  ) => (
     <>
       <div className="space-y-0.5">
         <SidebarLink
           to="/app"
           icon={Home}
           collapsed={isCollapsed}
+          mobile={isMobile}
           onNavigate={onNav}
         >
           Beranda
@@ -181,6 +195,7 @@ export function AppShell() {
           to="/app/kalender"
           icon={Calendar}
           collapsed={isCollapsed}
+          mobile={isMobile}
           onNavigate={onNav}
         >
           Kalender
@@ -190,18 +205,21 @@ export function AppShell() {
         type="INTI"
         label="INTI"
         collapsed={isCollapsed}
+        mobile={isMobile}
         onNavigate={onNav}
       />
       <SidebarGroup
         type="DIVISI"
         label="DIVISI"
         collapsed={isCollapsed}
+        mobile={isMobile}
         onNavigate={onNav}
       />
       <SidebarGroup
         type="EVENT"
         label="EVENT"
         collapsed={isCollapsed}
+        mobile={isMobile}
         onNavigate={onNav}
       />
       <div className="mt-4 pt-3 border-t border-white/10">
@@ -209,6 +227,7 @@ export function AppShell() {
           to="/app/pengaturan"
           icon={Settings}
           collapsed={isCollapsed}
+          mobile={isMobile}
           onNavigate={onNav}
         >
           Pengaturan
@@ -277,44 +296,48 @@ export function AppShell() {
         )}
       </aside>
 
-      {/* Mobile Slide-Over Drawer */}
-      <AnimatePresence>
-        {drawerOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="lg:hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex"
-            onClick={() => setDrawerOpen(false)}
-          >
-            <motion.aside
-              initial={{ x: -280 }}
-              animate={{ x: 0 }}
-              exit={{ x: -280 }}
-              transition={{ type: 'spring', stiffness: 320, damping: 32 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-72 max-w-[82vw] h-full bg-[#040814] border-r border-white/10 text-white p-4 flex flex-col overflow-y-auto shadow-2xl"
+      {/* Mobile Slide-Over Drawer (via Portal di layer teratas agar selalu bisa diklik) */}
+      {createPortal(
+        <AnimatePresence>
+          {drawerOpen && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="lg:hidden fixed inset-0 z-[90] bg-black/75 backdrop-blur-sm flex"
+              onClick={() => setDrawerOpen(false)}
             >
-              <div className="flex items-center justify-between mb-5">
-                <ImmapaLogo size="sm" showText subtitle={`Kabinet ${period}`} />
-                <button
-                  onClick={() => setDrawerOpen(false)}
-                  aria-label="Tutup menu"
-                  className="min-w-[40px] min-h-[40px] grid place-items-center rounded-xl hover:bg-white/10"
-                >
-                  <X size={20} />
-                </button>
-              </div>
-              {renderSidebarNav(false, () => setDrawerOpen(false))}
-            </motion.aside>
-          </motion.div>
-        )}
-      </AnimatePresence>
+              <motion.aside
+                initial={{ x: -280 }}
+                animate={{ x: 0 }}
+                exit={{ x: -280 }}
+                transition={{ type: 'spring', stiffness: 320, damping: 32 }}
+                onClick={(e) => e.stopPropagation()}
+                className="w-72 max-w-[82vw] h-full bg-[#040814] border-r border-white/10 text-white p-4 flex flex-col overflow-y-auto shadow-2xl"
+              >
+                <div className="flex items-center justify-between mb-5">
+                  <ImmapaLogo size="sm" showText subtitle={`Kabinet ${period}`} />
+                  <button
+                    type="button"
+                    onClick={() => setDrawerOpen(false)}
+                    aria-label="Tutup menu"
+                    className="min-w-[44px] min-h-[44px] grid place-items-center rounded-xl hover:bg-white/10"
+                  >
+                    <X size={20} />
+                  </button>
+                </div>
+                {renderSidebarNav(false, true, () => setDrawerOpen(false))}
+              </motion.aside>
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
 
       {/* Main Content */}
-      <div className="flex-1 min-w-0 flex flex-col pb-20 lg:pb-0">
+      <div className="flex-1 min-w-0 flex flex-col pb-24 lg:pb-0">
         {/* Sticky Obsidian Glass Topbar */}
-        <header className="sticky top-0 z-20 border-b border-white/10 bg-[#040814]/85 backdrop-blur-xl px-3 sm:px-6 py-2.5 flex flex-wrap items-center gap-2">
+        <header className="sticky top-0 z-30 border-b border-white/10 bg-[#040814]/90 backdrop-blur-xl px-3 sm:px-6 py-2.5 flex flex-wrap items-center gap-2">
           <button
             onClick={() => setDrawerOpen(true)}
             aria-label="Buka menu navigasi"
@@ -461,7 +484,7 @@ export function AppShell() {
       {/* Mobile Bottom Nav */}
       <nav
         aria-label="Navigasi utama"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-20 bg-[#040814]/95 backdrop-blur-xl text-white border-t border-white/10 grid grid-cols-5"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#040814]/95 backdrop-blur-xl text-white border-t border-white/10 grid grid-cols-5"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
         {MOBILE_NAV_ITEMS.map(({ to, icon: Icon, label }) => (

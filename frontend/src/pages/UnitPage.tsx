@@ -52,7 +52,9 @@ export function UnitPage() {
       {/* No. Surat & No. MOM (satu urutan bersama untuk Kabinet, Inti, dan Cendrawaku) */}
       <NomorSuratBar />
 
-      {!isKominfo && <ProkerTable unitId={unitId} />}
+      {!isSekretaris && !isBendahara && !isKominfo && (
+        <ProkerTable unitId={unitId} />
+      )}
       {isSekretaris && <SuratPanel unitId={unitId} />}
       {!isBendahara && <MomPanel unitId={unitId} />}
       {unitId === 'eksternal' && <UndanganPanel />}
