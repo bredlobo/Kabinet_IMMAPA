@@ -1,6 +1,13 @@
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react'
 import { ROLE_PERMISSIONS } from '../constants/permissions'
 import { periods, users } from '../data/mock'
+import { clearSession, getSavedUser, getToken } from '../services/api'
 import type { Action, User } from '../types'
 
 interface AuthContextValue {
@@ -20,8 +27,23 @@ export function useAuth(): AuthContextValue {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null)
+  const [user, setUserState] = useState<User | null>(() =>
+    getToken() ? getSavedUser() : null,
+  )
   const [period, setPeriod] = useState('2027')
+
+  const setUser = (next: User | null) => {
+    if (!next) {
+      clearSession()
+    }
+    setUserState(next)
+  }
+
+  useEffect(() => {
+    if (!getToken()) {
+      setUserState(null)
+    }
+  }, [])
 
   const currentPeriod = periods.find((p) => p.id === period)
   const readOnly = !currentPeriod?.active

@@ -1,4 +1,10 @@
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react'
 import { ROMAN_MONTHS } from '../constants/permissions'
 import {
   jenisRapatSeed,
@@ -10,6 +16,7 @@ import {
   suratSeed,
   transaksiSeed,
 } from '../data/mock'
+import { api, getToken, type RawMasterItem } from '../services/api'
 import type {
   ActivityLog,
   MasterItem,
@@ -21,10 +28,11 @@ import type {
   SuratStatus,
   Transaksi,
 } from '../types'
+import { useAuth } from './AuthContext'
 
-// INTEGRASI: tiap aksi di bawah = 1 endpoint NestJS
-// (POST /surat, PATCH /surat/:id/status, POST /mom, POST /transaksi, dst.)
 function useStoreState() {
+  const { user, period } = useAuth()
+
   const [surat, setSurat] = useState<Surat[]>(suratSeed)
   const [mom, setMom] = useState<Mom[]>(momSeed)
   const [rapat, setRapat] = useState<Rapat[]>(rapatSeed)
@@ -33,9 +41,60 @@ function useStoreState() {
   const [jenisSurat, setJenisSurat] = useState<MasterItem[]>(jenisSuratSeed)
   const [jenisRapat, setJenisRapat] = useState<MasterItem[]>(jenisRapatSeed)
   const [sumber, setSumber] = useState<MasterItem[]>(sumberDanaSeed)
+  const [masterRaw, setMasterRaw] = useState<RawMasterItem[]>([])
   const [log, setLog] = useState<ActivityLog[]>([])
   const [nomorSurat, setNomorSurat] = useState(suratSeed.length)
   const [nomorMom, setNomorMom] = useState(momSeed.length)
+
+  // Sinkronkan data live dari PostgreSQL saat user login atau periode berubah
+  useEffect(() => {
+    if (!user || !getToken()) return
+    let active = true
+
+    Promise.all([
+      api.listSurat(period).catch(() => null),
+      api.listMom(period).catch(() => null),
+      api.listRapat(period).catch(() => null),
+      api.listKeuangan(period).catch(() => null),
+      api.listMembers().catch(() => null),
+      api.getCounters(period).catch(() => null),
+      api.listMasterItems().catch(() => null),
+      api.listActivityLog(period).catch(() => null),
+    ]).then(
+      ([
+        suratRows,
+        momRows,
+        rapatRows,
+        trxRows,
+        memberRows,
+        counters,
+        masters,
+        logs,
+      ]) => {
+        if (!active) return
+        if (suratRows) setSurat(suratRows)
+        if (momRows) setMom(momRows)
+        if (rapatRows) setRapat(rapatRows)
+        if (trxRows) setTrx(trxRows)
+        if (memberRows) setMembers(memberRows)
+        if (counters) {
+          setNomorSurat(counters.nomorSurat)
+          setNomorMom(counters.nomorMom)
+        }
+        if (masters) {
+          setMasterRaw(masters)
+          setJenisSurat(masters.filter((i) => i.category === 'JENIS_SURAT'))
+          setJenisRapat(masters.filter((i) => i.category === 'JENIS_RAPAT'))
+          setSumber(masters.filter((i) => i.category === 'SUMBER_DANA'))
+        }
+        if (logs) setLog(logs)
+      },
+    )
+
+    return () => {
+      active = false
+    }
+  }, [user, period])
 
   const recordLog = (by: string, aksi: string, modul: string) => {
     setLog((prev) => [
@@ -53,6 +112,14 @@ function useStoreState() {
     if (key === 'js') return setJenisSurat
     if (key === 'jr') return setJenisRapat
     return setSumber
+  }
+
+  const getMasterCategory = (
+    key: MasterItemKey,
+  ): 'JENIS_SURAT' | 'JENIS_RAPAT' | 'SUMBER_DANA' => {
+    if (key === 'js') return 'JENIS_SURAT'
+    if (key === 'jr') return 'JENIS_RAPAT'
+    return 'SUMBER_DANA'
   }
 
   return {
@@ -77,6 +144,7 @@ function useStoreState() {
         `Mengubah No. Surat menjadi ${String(safe).padStart(3, '0')}`,
         'Surat',
       )
+      api.updateCounters({ periodId: period, nomorSurat: safe }).catch(() => {})
     },
 
     setNomorMomManual: (angkaBaru: number, by: string) => {
@@ -87,24 +155,31 @@ function useStoreState() {
         `Mengubah No. MOM menjadi ${String(safe).padStart(3, '0')}`,
         'MOM',
       )
+      api.updateCounters({ periodId: period, nomorMom: safe }).catch(() => {})
     },
 
     addSurat: (
       payload: Omit<Surat, 'id' | 'status' | 'tgl' | 'by'>,
       by: string,
     ) => {
-      setSurat((prev) => [
-        {
-          ...payload,
-          by,
-          id: `s${Date.now()}`,
-          status: 'Direview',
-          tgl: new Date().toISOString().slice(0, 10),
-        },
-        ...prev,
-      ])
+      const tempId = `s${Date.now()}`
+      const optimistic: Surat = {
+        ...payload,
+        by,
+        id: tempId,
+        status: 'Direview',
+        tgl: new Date().toISOString().slice(0, 10),
+      }
+      setSurat((prev) => [optimistic, ...prev])
       setNomorSurat((n) => n + 1)
       recordLog(by, `Mengajukan surat: ${payload.perihal}`, 'Surat')
+
+      api
+        .addSurat({ ...payload, periodId: period })
+        .then((saved) => {
+          setSurat((prev) => prev.map((x) => (x.id === tempId ? saved : x)))
+        })
+        .catch(() => {})
     },
 
     setSuratStatus: (
@@ -129,6 +204,13 @@ function useStoreState() {
         ),
       )
       recordLog(by, `Surat → ${status}`, 'Surat')
+
+      api
+        .setSuratStatus(id, status, extra.catatan)
+        .then((saved) => {
+          setSurat((prev) => prev.map((x) => (x.id === id ? saved : x)))
+        })
+        .catch(() => {})
     },
 
     updateSuratNomor: (id: string, nomorBaru: string, by: string) => {
@@ -138,6 +220,7 @@ function useStoreState() {
         prev.map((item) => (item.id === id ? { ...item, nomor: clean } : item)),
       )
       recordLog(by, `Mengubah nomor surat menjadi ${clean}`, 'Surat')
+      api.updateSuratNomor(id, clean).catch(() => {})
     },
 
     replaceSuratFileAndResubmit: (
@@ -165,6 +248,7 @@ function useStoreState() {
         `Mengganti file revisi (${fileName}) & mengajukan ulang surat`,
         'Surat',
       )
+      api.replaceSuratFile(id, fileName, fileUrl).catch(() => {})
     },
 
     addMom: (
@@ -176,14 +260,32 @@ function useStoreState() {
       const nextMomSeq = nomorMom + 1
       const autoNomor = `${String(nextMomSeq).padStart(3, '0')}/MOM/IMMAPA/${ROMAN_MONTHS[validDate.getMonth()]}/${validDate.getFullYear()}`
       const finalNomor = payload.nomor?.trim() || autoNomor
+      const tempId = `m${Date.now()}`
       const created: Mom = {
         ...payload,
-        id: `m${Date.now()}`,
+        id: tempId,
         nomor: finalNomor,
       }
       setMom((prev) => [created, ...prev])
       setNomorMom(nextMomSeq)
       recordLog(by, `Membuat MOM ${finalNomor} (${payload.jenis})`, 'MOM')
+
+      api
+        .addMom({
+          periodId: period,
+          unitId: payload.unitId,
+          jenis: payload.jenis,
+          tgl: payload.tgl,
+          by: payload.by,
+          nomor: finalNomor,
+          tempat: payload.tempat,
+          rapatId: payload.rapatId,
+        })
+        .then((saved) => {
+          setMom((prev) => prev.map((x) => (x.id === tempId ? saved : x)))
+        })
+        .catch(() => {})
+
       return created
     },
 
@@ -192,36 +294,55 @@ function useStoreState() {
         prev.map((item) => (item.id === id ? { ...item, ...patch } : item)),
       )
       recordLog(by, `Memperbarui notulensi MOM`, 'MOM')
+      api.updateMom(id, patch).catch(() => {})
     },
 
     toggleTask: (momId: string, taskIndex: number) => {
+      let updatedTasks: Mom['tasks'] | undefined
       setMom((prev) =>
-        prev.map((item) =>
-          item.id === momId
-            ? {
-                ...item,
-                tasks: item.tasks.map((task, idx) =>
-                  idx === taskIndex ? { ...task, selesai: !task.selesai } : task,
-                ),
-              }
-            : item,
-        ),
+        prev.map((item) => {
+          if (item.id !== momId) return item
+          updatedTasks = item.tasks.map((task, idx) =>
+            idx === taskIndex ? { ...task, selesai: !task.selesai } : task,
+          )
+          return { ...item, tasks: updatedTasks }
+        }),
       )
+      if (updatedTasks) {
+        api.updateMom(momId, { tasks: updatedTasks }).catch(() => {})
+      }
     },
 
     addRapat: (payload: Omit<Rapat, 'id'>, by: string) => {
-      setRapat((prev) => [...prev, { ...payload, id: `r${Date.now()}` }])
+      const tempId = `r${Date.now()}`
+      setRapat((prev) => [...prev, { ...payload, id: tempId }])
       recordLog(by, `Jadwal rapat: ${payload.judul}`, 'Kalender')
+
+      api
+        .addRapat({ ...payload, periodId: period })
+        .then((saved) => {
+          setRapat((prev) => prev.map((x) => (x.id === tempId ? saved : x)))
+        })
+        .catch(() => {})
     },
 
     addTrx: (payload: Omit<Transaksi, 'id'>, by: string) => {
-      setTrx((prev) => [{ ...payload, id: `t${Date.now()}` }, ...prev])
+      const tempId = `t${Date.now()}`
+      setTrx((prev) => [{ ...payload, id: tempId }, ...prev])
       recordLog(by, `${payload.tipe} Rp${payload.nominal}`, 'Keuangan')
+
+      api
+        .addTrx({ ...payload, periodId: period })
+        .then((saved) => {
+          setTrx((prev) => prev.map((x) => (x.id === tempId ? saved : x)))
+        })
+        .catch(() => {})
     },
 
     addMember: (member: Member, by: string) => {
       setMembers((prev) => [...prev, member])
       recordLog(by, `Tambah anggota ${member.nama}`, 'Anggota')
+      api.addMember({ nim: member.nim, nama: member.nama }).catch(() => {})
     },
 
     toggleMember: (nim: string, by: string) => {
@@ -231,15 +352,24 @@ function useStoreState() {
         ),
       )
       recordLog(by, `Ubah status anggota ${nim}`, 'Anggota')
+      api.toggleMember(nim).catch(() => {})
     },
 
     resetPw: (nim: string, by: string): string => {
       recordLog(by, `Reset password ${nim}`, 'Anggota')
+      api.resetPassword(nim).catch(() => {})
       return Math.random().toString(36).slice(2, 10) + 'A1'
     },
 
     addItem: (key: MasterItemKey, nama: string) => {
-      getItemSetter(key)((prev) => [...prev, { nama, aktif: true, dipakai: false }])
+      getItemSetter(key)((prev) => [
+        ...prev,
+        { nama, aktif: true, dipakai: false },
+      ])
+      api
+        .addMasterItem(getMasterCategory(key), nama)
+        .then((saved) => setMasterRaw((prev) => [...prev, saved]))
+        .catch(() => {})
     },
 
     toggleItem: (key: MasterItemKey, nama: string) => {
@@ -248,6 +378,11 @@ function useStoreState() {
           item.nama === nama ? { ...item, aktif: !item.aktif } : item,
         ),
       )
+      const cat = getMasterCategory(key)
+      const found = masterRaw.find((m) => m.category === cat && m.nama === nama)
+      if (found) {
+        api.toggleMasterItem(found.id).catch(() => {})
+      }
     },
 
     importMembers: (rows: Member[]) => {

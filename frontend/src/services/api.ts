@@ -1,45 +1,333 @@
-// INTEGRASI: ganti isi fungsi ini dengan fetch ke REST API NestJS
-// (mis. GET /api/proker?period=...)
-import { prokerSeed, users } from '../data/mock'
-import type { Proker, ProkerStatus, User } from '../types'
+import type {
+  ActivityLog,
+  MasterItem,
+  Member,
+  Mom,
+  Proker,
+  ProkerStatus,
+  Rapat,
+  Surat,
+  SuratStatus,
+  Transaksi,
+  User,
+} from '../types'
 
-let prokerDb: Proker[] = structuredClone(prokerSeed)
+const API_BASE =
+  (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ||
+  'http://localhost:3000/api'
 
-function wait<T>(value: T): Promise<T> {
-  return new Promise((resolve) => setTimeout(() => resolve(value), 150))
+const TOKEN_KEY = 'immapa_access_token'
+const USER_KEY = 'immapa_user'
+
+export function getToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY)
+}
+
+export function setSession(token: string, user: User): void {
+  localStorage.setItem(TOKEN_KEY, token)
+  localStorage.setItem(USER_KEY, JSON.stringify(user))
+}
+
+export function getSavedUser(): User | null {
+  try {
+    const raw = localStorage.getItem(USER_KEY)
+    return raw ? (JSON.parse(raw) as User) : null
+  } catch {
+    return null
+  }
+}
+
+export function clearSession(): void {
+  localStorage.removeItem(TOKEN_KEY)
+  localStorage.removeItem(USER_KEY)
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = getToken()
+  const headers: Record<string, string> = {
+    ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(init.headers as Record<string, string> | undefined),
+  }
+
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    headers,
+  })
+
+  if (!res.ok) {
+    let message = `Request gagal (${res.status})`
+    try {
+      const data = await res.json()
+      if (data?.message) {
+        message = Array.isArray(data.message)
+          ? data.message.join(', ')
+          : String(data.message)
+      }
+    } catch {
+      // ignore json parse error
+    }
+    throw new Error(message)
+  }
+
+  return res.json() as Promise<T>
+}
+
+export interface RawMasterItem extends MasterItem {
+  id: string
+  category: 'JENIS_SURAT' | 'JENIS_RAPAT' | 'SUMBER_DANA'
+}
+
+export interface RawActivityLog {
+  id: string
+  by: string
+  aksi: string
+  modul: string
+  createdAt: string
 }
 
 export const api = {
-  listProker(period: string): Promise<Proker[]> {
-    return wait(period === '2027' ? [...prokerDb] : [])
-  },
-
-  addProker(payload: Omit<Proker, 'id'>): Promise<Proker> {
-    const created: Proker = {
-      ...payload,
-      id: `p${Date.now()}`,
-    }
-    prokerDb = [created, ...prokerDb]
-    return wait(created)
-  },
-
-  setStatus(id: string, status: ProkerStatus): Promise<boolean> {
-    prokerDb = prokerDb.map((proker) =>
-      proker.id === id ? { ...proker, status } : proker,
-    )
-    return wait(true)
-  },
-
+  // ===== AUTH =====
   async login(nim: string, password: string): Promise<User> {
-    const found = users.find((user) => user.nim === nim)
-    if (!found) {
-      throw new Error(
-        'NIM tidak terdaftar. Hanya NIM terdaftar yang bisa masuk.',
-      )
-    }
-    if (password !== 'immapa123') {
-      throw new Error('Password salah.')
-    }
-    return wait(found)
+    const res = await request<{ accessToken: string; user: User }>(
+      '/auth/login',
+      {
+        method: 'POST',
+        body: JSON.stringify({ nim, password }),
+      },
+    )
+    setSession(res.accessToken, res.user)
+    return res.user
+  },
+
+  changePassword(password: string) {
+    return request<{ ok: boolean }>('/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ password }),
+    })
+  },
+
+  me() {
+    return request<User>('/auth/me')
+  },
+
+  // ===== PROKER =====
+  listProker(period: string): Promise<Proker[]> {
+    return request<Proker[]>(`/proker?period=${encodeURIComponent(period)}`)
+  },
+
+  addProker(payload: Omit<Proker, 'id'> & { periodId?: string }): Promise<Proker> {
+    return request<Proker>('/proker', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  setStatus(id: string, status: ProkerStatus): Promise<Proker> {
+    return request<Proker>(`/proker/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    })
+  },
+
+  // ===== SURAT =====
+  listSurat(period: string): Promise<Surat[]> {
+    return request<Surat[]>(`/surat?period=${encodeURIComponent(period)}`)
+  },
+
+  addSurat(
+    payload: Omit<Surat, 'id' | 'status' | 'tgl' | 'by'> & {
+      periodId?: string
+    },
+  ): Promise<Surat> {
+    return request<Surat>('/surat', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  setSuratStatus(
+    id: string,
+    status: SuratStatus,
+    catatan?: string,
+  ): Promise<Surat> {
+    return request<Surat>(`/surat/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, catatan }),
+    })
+  },
+
+  replaceSuratFile(
+    id: string,
+    fileName: string,
+    fileUrl: string,
+  ): Promise<Surat> {
+    return request<Surat>(`/surat/${id}/replace-file`, {
+      method: 'PATCH',
+      body: JSON.stringify({ fileName, fileUrl }),
+    })
+  },
+
+  updateSuratNomor(id: string, nomor: string): Promise<Surat> {
+    return request<Surat>(`/surat/${id}/nomor`, {
+      method: 'PATCH',
+      body: JSON.stringify({ nomor }),
+    })
+  },
+
+  // ===== MOM =====
+  listMom(period: string): Promise<Mom[]> {
+    return request<Mom[]>(`/mom?period=${encodeURIComponent(period)}`)
+  },
+
+  addMom(payload: {
+    periodId?: string
+    unitId?: string
+    jenis: string
+    tgl: string
+    by?: string
+    nomor?: string
+    tempat?: string
+    rapatId?: string
+  }): Promise<Mom> {
+    return request<Mom>('/mom', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  updateMom(id: string, patch: Partial<Mom>): Promise<Mom> {
+    return request<Mom>(`/mom/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    })
+  },
+
+  // ===== RAPAT =====
+  listRapat(period: string): Promise<Rapat[]> {
+    return request<Rapat[]>(`/rapat?period=${encodeURIComponent(period)}`)
+  },
+
+  addRapat(payload: Omit<Rapat, 'id'> & { periodId?: string }): Promise<Rapat> {
+    return request<Rapat>('/rapat', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  // ===== KEUANGAN =====
+  listKeuangan(period: string): Promise<Transaksi[]> {
+    return request<Transaksi[]>(
+      `/keuangan?period=${encodeURIComponent(period)}`,
+    )
+  },
+
+  addTrx(
+    payload: Omit<Transaksi, 'id'> & { periodId?: string },
+  ): Promise<Transaksi> {
+    return request<Transaksi>('/keuangan', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  // ===== MEMBERS =====
+  async listMembers(): Promise<Member[]> {
+    const rows = await request<
+      Array<{
+        nim: string
+        nama: string
+        aktif: boolean
+        memberships: Array<{ unitId: string; role: string }>
+      }>
+    >('/members')
+    return rows.map((r) => ({
+      nim: r.nim,
+      nama: r.nama,
+      aktif: r.aktif,
+      jabatan: r.memberships.map((m) =>
+        m.unitId === '*' ? m.role : `${m.role} (${m.unitId})`,
+      ),
+    }))
+  },
+
+  addMember(payload: { nim: string; nama: string }) {
+    return request<{ nim: string; nama: string; tempPassword: string }>(
+      '/members',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    )
+  },
+
+  toggleMember(nim: string) {
+    return request<{ nim: string; aktif: boolean }>(`/members/${nim}/toggle`, {
+      method: 'PATCH',
+    })
+  },
+
+  resetPassword(nim: string) {
+    return request<{ nim: string; tempPassword: string }>(
+      `/members/${nim}/reset-password`,
+      { method: 'POST' },
+    )
+  },
+
+  // ===== MASTER & COUNTERS =====
+  getCounters(period: string) {
+    return request<{
+      periodId: string
+      nomorSurat: number
+      nomorMom: number
+    }>(`/master/counters?period=${encodeURIComponent(period)}`)
+  },
+
+  updateCounters(payload: {
+    periodId?: string
+    nomorSurat?: number
+    nomorMom?: number
+  }) {
+    return request<{
+      periodId: string
+      nomorSurat: number
+      nomorMom: number
+    }>('/master/counters', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  listMasterItems(): Promise<RawMasterItem[]> {
+    return request<RawMasterItem[]>('/master/items')
+  },
+
+  addMasterItem(
+    category: 'JENIS_SURAT' | 'JENIS_RAPAT' | 'SUMBER_DANA',
+    nama: string,
+  ) {
+    return request<RawMasterItem>('/master/items', {
+      method: 'POST',
+      body: JSON.stringify({ category, nama }),
+    })
+  },
+
+  toggleMasterItem(id: string) {
+    return request<RawMasterItem>(`/master/items/${id}/toggle`, {
+      method: 'PATCH',
+    })
+  },
+
+  // ===== ACTIVITY LOG =====
+  async listActivityLog(period: string): Promise<ActivityLog[]> {
+    const rows = await request<RawActivityLog[]>(
+      `/activity-log?period=${encodeURIComponent(period)}`,
+    )
+    return rows.map((r) => ({
+      at: new Date(r.createdAt).toLocaleString('id-ID'),
+      by: r.by,
+      aksi: r.aksi,
+      modul: r.modul,
+    }))
   },
 }
