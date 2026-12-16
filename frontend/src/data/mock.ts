@@ -19,6 +19,7 @@ export const units: Unit[] = [
   { id: 'eksternal', nama: 'Eksternal', type: 'DIVISI' },
   { id: 'internal', nama: 'Internal', type: 'DIVISI' },
   { id: 'bisnis', nama: 'Bisnis & Kreatif', type: 'DIVISI' },
+  { id: 'kominfo', nama: 'Kominfo', type: 'DIVISI' },
   { id: 'cendrawaku', nama: 'Cendrawaku', type: 'EVENT' },
 ]
 
@@ -104,6 +105,11 @@ export const users: User[] = [
     nama: 'Cendrawaku (Demo)',
     memberships: [{ unitId: 'cendrawaku', role: 'CENDRAWAKU' }],
   },
+  {
+    nim: '1101000010',
+    nama: 'Divisi Kominfo (Demo)',
+    memberships: [{ unitId: 'kominfo', role: 'DIVISI' }],
+  },
 ]
 
 export const periods: Period[] = [
@@ -173,19 +179,7 @@ export const rapatSeed: Rapat[] = [
   },
 ]
 
-export const transaksiSeed: Transaksi[] = [
-  {
-    id: 't1',
-    unitId: 'pengmas',
-    prokerId: 'p7',
-    tipe: 'Masuk',
-    sumber: 'DAP',
-    tgl: '2027-05-01',
-    nominal: 2500000,
-    ket: 'Dana awal Charity I',
-    nota: '',
-  },
-]
+export const transaksiSeed: Transaksi[] = []
 
 export const membersSeed: Member[] = [
   {

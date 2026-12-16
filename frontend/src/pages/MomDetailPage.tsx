@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -64,6 +64,25 @@ export function MomDetailPage() {
 
   const [newPerson, setNewPerson] = useState('')
   const [targetBucket, setTargetBucket] = useState<AttendanceBucket>('hadir')
+
+  // Sinkronkan state form jika data MOM selesai dimuat dari backend setelah refresh
+  useEffect(() => {
+    if (!mom) return
+    setNomor(mom.nomor || '')
+    setTempat(mom.tempat || '')
+    setHadir(mom.hadir || [])
+    setIzin(mom.izin || [])
+    setTanpaKeterangan(mom.tanpaKeterangan || [])
+    setAgendaItems(
+      mom.agendaItems?.length
+        ? mom.agendaItems
+        : mom.agenda
+          ? [mom.agenda]
+          : [''],
+    )
+    setBahas(mom.bahas || '')
+    setTasks(mom.tasks || [])
+  }, [mom?.id])
 
   if (!mom) {
     return (

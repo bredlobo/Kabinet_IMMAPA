@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt'
 import { ConfigService } from '@nestjs/config'
+import { getRequiredJwtSecret } from '../../config/env.validation'
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -24,9 +25,8 @@ export class JwtAuthGuard implements CanActivate {
 
     const token = authHeader.slice(7)
     try {
-      const payload = await this.jwtService.verifyAsync(token, {
-        secret: this.config.get<string>('JWT_SECRET', 'dev-secret'),
-      })
+      const secret = getRequiredJwtSecret(this.config.get<string>('JWT_SECRET'))
+      const payload = await this.jwtService.verifyAsync(token, { secret })
       request.user = payload
       return true
     } catch {

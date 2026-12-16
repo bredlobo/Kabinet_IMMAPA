@@ -4,9 +4,11 @@ import { useAuth } from '../context/AuthContext'
 import { units } from '../data/mock'
 import { KeuanganPanel } from '../features/keuangan/KeuanganPanel'
 import { MomPanel } from '../features/mom/MomPanel'
+import { PosterPanel } from '../features/poster/PosterPanel'
 import { ProkerTable } from '../features/proker/ProkerTable'
 import { NomorSuratBar } from '../features/surat/NomorSuratBar'
 import { SuratPanel } from '../features/surat/SuratPanel'
+import { UndanganPanel } from '../features/undangan/UndanganPanel'
 
 export function UnitPage() {
   const { unitId } = useParams()
@@ -15,6 +17,7 @@ export function UnitPage() {
 
   const isSekretaris = unitId === 'sekretaris'
   const isBendahara = unitId === 'bendahara'
+  const isKominfo = unitId === 'kominfo'
   const isEvent = unit?.type === 'EVENT'
   const editable = canEditUnit(unitId)
 
@@ -49,11 +52,16 @@ export function UnitPage() {
       {/* No. Surat & No. MOM (satu urutan bersama untuk Kabinet, Inti, dan Cendrawaku) */}
       <NomorSuratBar />
 
-      <ProkerTable unitId={unitId} />
+      {!isKominfo && <ProkerTable unitId={unitId} />}
       {isSekretaris && <SuratPanel unitId={unitId} />}
       {!isBendahara && <MomPanel unitId={unitId} />}
-      {unitId && !isSekretaris && <KeuanganPanel unitId={unitId} />}
-      {unitId && !isSekretaris && !isBendahara && (
+      {unitId === 'eksternal' && <UndanganPanel />}
+      {unitId && unit?.type === 'DIVISI' && <PosterPanel unitId={unitId} />}
+      {isKominfo && <UndanganPanel isKominfoView />}
+      {unitId && !isSekretaris && !isKominfo && (
+        <KeuanganPanel unitId={unitId} />
+      )}
+      {unitId && !isSekretaris && !isBendahara && !isKominfo && (
         <SuratPanel unitId={unitId} />
       )}
     </div>

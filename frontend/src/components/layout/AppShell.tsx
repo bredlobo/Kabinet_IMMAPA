@@ -21,6 +21,7 @@ import {
   Landmark,
   LogOut,
   Mail,
+  Megaphone,
   Menu,
   Palette,
   Settings,
@@ -45,6 +46,7 @@ const UNIT_ICONS: Record<string, LucideIcon> = {
   eksternal: Globe,
   internal: Users,
   bisnis: Briefcase,
+  kominfo: Megaphone,
   cendrawaku: Sparkles,
 }
 

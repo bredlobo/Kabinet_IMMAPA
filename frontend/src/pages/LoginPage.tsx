@@ -135,7 +135,7 @@ export function LoginPage() {
               </p>
               <p className="text-white/65 leading-relaxed">
                 NIM: <span className="num text-white">1101000001</span> –{' '}
-                <span className="num text-white">1101000009</span>
+                <span className="num text-white">1101000010</span>
                 <br />
                 Password: <span className="num text-maroon-300">immapa123</span>
               </p>

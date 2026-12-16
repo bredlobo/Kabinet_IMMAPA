@@ -3,12 +3,16 @@ import type {
   MasterItem,
   Member,
   Mom,
+  PosterRequest,
+  PosterStatus,
   Proker,
   ProkerStatus,
   Rapat,
   Surat,
   SuratStatus,
   Transaksi,
+  UndanganEksternal,
+  UndanganStatus,
   User,
 } from '../types'
 
@@ -17,14 +21,20 @@ const API_BASE =
   'http://localhost:3000/api'
 
 const TOKEN_KEY = 'immapa_access_token'
+const REFRESH_KEY = 'immapa_refresh_token'
 const USER_KEY = 'immapa_user'
 
 export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY)
 }
 
-export function setSession(token: string, user: User): void {
+export function setSession(
+  token: string,
+  user: User,
+  refreshToken?: string,
+): void {
   localStorage.setItem(TOKEN_KEY, token)
+  if (refreshToken) localStorage.setItem(REFRESH_KEY, refreshToken)
   localStorage.setItem(USER_KEY, JSON.stringify(user))
 }
 
@@ -39,10 +49,37 @@ export function getSavedUser(): User | null {
 
 export function clearSession(): void {
   localStorage.removeItem(TOKEN_KEY)
+  localStorage.removeItem(REFRESH_KEY)
   localStorage.removeItem(USER_KEY)
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function tryRefreshAccessToken(): Promise<boolean> {
+  const refreshToken = localStorage.getItem(REFRESH_KEY)
+  if (!refreshToken) return false
+  try {
+    const res = await fetch(`${API_BASE}/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+    })
+    if (!res.ok) return false
+    const data = (await res.json()) as {
+      accessToken: string
+      refreshToken?: string
+    }
+    localStorage.setItem(TOKEN_KEY, data.accessToken)
+    if (data.refreshToken) localStorage.setItem(REFRESH_KEY, data.refreshToken)
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function request<T>(
+  path: string,
+  init: RequestInit = {},
+  retried = false,
+): Promise<T> {
   const token = getToken()
   const headers: Record<string, string> = {
     ...(init.body ? { 'Content-Type': 'application/json' } : {}),
@@ -54,6 +91,11 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     ...init,
     headers,
   })
+
+  if (res.status === 401 && !retried && path !== '/auth/login') {
+    const refreshed = await tryRefreshAccessToken()
+    if (refreshed) return request<T>(path, init, true)
+  }
 
   if (!res.ok) {
     let message = `Request gagal (${res.status})`
@@ -89,14 +131,15 @@ export interface RawActivityLog {
 export const api = {
   // ===== AUTH =====
   async login(nim: string, password: string): Promise<User> {
-    const res = await request<{ accessToken: string; user: User }>(
-      '/auth/login',
-      {
-        method: 'POST',
-        body: JSON.stringify({ nim, password }),
-      },
-    )
-    setSession(res.accessToken, res.user)
+    const res = await request<{
+      accessToken: string
+      refreshToken?: string
+      user: User
+    }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ nim, password }),
+    })
+    setSession(res.accessToken, res.user, res.refreshToken)
     return res.user
   },
 
@@ -315,6 +358,62 @@ export const api = {
   toggleMasterItem(id: string) {
     return request<RawMasterItem>(`/master/items/${id}/toggle`, {
       method: 'PATCH',
+    })
+  },
+
+  // ===== POSTER REQUEST (KE KOMINFO) =====
+  listPoster(period: string): Promise<PosterRequest[]> {
+    return request<PosterRequest[]>(
+      `/poster?period=${encodeURIComponent(period)}`,
+    )
+  },
+
+  addPoster(
+    payload: Omit<PosterRequest, 'id' | 'status' | 'tgl' | 'by'> & {
+      periodId?: string
+    },
+  ): Promise<PosterRequest> {
+    return request<PosterRequest>('/poster', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  setPosterStatus(
+    id: string,
+    status: PosterStatus,
+    catatanKominfo?: string,
+  ): Promise<PosterRequest> {
+    return request<PosterRequest>(`/poster/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, catatanKominfo }),
+    })
+  },
+
+  // ===== UNDANGAN EKSTERNAL =====
+  listUndangan(period: string): Promise<UndanganEksternal[]> {
+    return request<UndanganEksternal[]>(
+      `/undangan?period=${encodeURIComponent(period)}`,
+    )
+  },
+
+  addUndangan(
+    payload: Omit<UndanganEksternal, 'id' | 'by'> & { periodId?: string },
+  ): Promise<UndanganEksternal> {
+    return request<UndanganEksternal>('/undangan', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  setUndanganStatus(
+    id: string,
+    status: UndanganStatus,
+    catatan?: string,
+  ): Promise<UndanganEksternal> {
+    return request<UndanganEksternal>(`/undangan/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, catatan }),
     })
   },
 

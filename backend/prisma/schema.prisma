@@ -39,8 +39,10 @@ model Period {
   surats     Surat[]
   moms       Mom[]
   rapats     Rapat[]
-  transaksis Transaksi[]
-  logs       ActivityLog[]
+  transaksis     Transaksi[]
+  posterRequests PosterRequest[]
+  undangans      UndanganEksternal[]
+  logs           ActivityLog[]
 }
 
 model Unit {
@@ -52,7 +54,8 @@ model Unit {
   surats     Surat[]
   moms       Mom[]
   rapats     Rapat[]
-  transaksis Transaksi[]
+  transaksis     Transaksi[]
+  posterRequests PosterRequest[]
 }
 
 model User {
@@ -222,4 +225,55 @@ model ActivityLog {
   period Period @relation(fields: [periodId], references: [id])
 
   @@index([periodId, modul])
+}
+
+model PosterRequest {
+  id              String   @id @default(cuid())
+  periodId        String
+  unitId          String
+  jabatan         String
+  namaLengkap     String
+  noTelp          String
+  namaKegiatan    String
+  detailKegiatan  String
+  jenisKegiatan   String   // "Dalam kampus" | "Luar kampus"
+  timeline        String
+  lokasi          String
+  kebutuhanDesain String[] @default([])
+  ukuranBanner    String   @default("")
+  temaJudul       String
+  caption         String   @default("Nyusul")
+  status          String   @default("Diajukan") // "Diajukan" | "Diproses" | "Selesai"
+  catatanKominfo  String   @default("")
+  by              String
+  tgl             String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  period Period @relation(fields: [periodId], references: [id])
+  unit   Unit   @relation(fields: [unitId], references: [id])
+
+  @@index([periodId, unitId])
+  @@index([periodId, status])
+}
+
+model UndanganEksternal {
+  id            String   @id @default(cuid())
+  periodId      String
+  namaAcara     String
+  penyelenggara String
+  tgl           String
+  waktu         String   @default("")
+  tempat        String
+  perwakilan    String
+  status        String   @default("Hadir") // "Akan Dihadiri" | "Hadir" | "Tidak Hadir"
+  catatan       String   @default("")
+  dokumentasi   String   @default("")
+  by            String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  period Period @relation(fields: [periodId], references: [id])
+
+  @@index([periodId, status])
 }

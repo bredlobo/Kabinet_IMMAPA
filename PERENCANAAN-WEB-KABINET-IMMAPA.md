@@ -30,9 +30,18 @@
    - `KETUA_WAKIL` (Ketua & Wakil) — akses penuh semua unit
    - `SEKRETARIS_INTI` (Sekretaris Inti) — cek/ubah status surat, ubah No. Surat & MOM, buat/edit MOM
    - `BENDAHARA_INTI` (Bendahara Inti) — kelola Kas Kabinet
-   - `DIVISI` (Masing-masing Divisi: Seni Budaya, Pengabdian Masyarakat, Eksternal, Internal, Bisnis & Kreatif) — hanya bisa mengedit di **divisi miliknya sendiri** (halaman divisi lain hanya lihat saja)
+   - `DIVISI` (Masing-masing Divisi: Seni Budaya, Pengabdian Masyarakat, Eksternal, Internal, Bisnis & Kreatif, Kominfo) — hanya bisa mengedit di **divisi miliknya sendiri** (halaman divisi lain hanya lihat saja)
    - `CENDRAWAKU` (Event Cendrawaku) — hanya bisa mengedit di **halaman Cendrawaku saja** (halaman divisi lain hanya lihat saja)
-7. **Struktur Repo**: Dipisah menjadi `frontend/` (React + Vite + TypeScript) dan `backend/` (kerangka NestJS + PostgreSQL siap isi).
+7. **Request Pembuatan Poster / Desain ke Kominfo**:
+   - Tersedia di semua **Divisi kabinet selain Cendrawaku** (`Seni Budaya`, `Pengabdian Masyarakat`, `Eksternal`, `Internal`, `Bisnis & Kreatif`) dan **semua request masuk ke dashboard Kominfo**.
+   - Halaman **Kominfo** tidak menampilkan Program Kerja, Dana Proker, maupun Surat (fokus pada **Request Desain Masuk** dan **MOM**).
+   - 13 data wajib/kondisional: Divisi, Jabatan Request, Nama Lengkap, No. Telp, Nama Kegiatan, Detail Kegiatan (Keterangan), Jenis Kegiatan (`Dalam kampus`/`Luar kampus`), Timeline, Lokasi, Kebutuhan Desain (**pilih 1 saja**: `Poster Feed`, `Story` dengan pilihan orientasi **`Vertikal` / `Horizontal`**, `Banner`, `Sertifikat`, `Live Report`, atau `Lainnya` untuk isi sendiri), Ukuran Banner *(otomatis muncul & wajib jika pilih Banner)*, Tema/Judul, dan Caption *(ada tombol cepat "Nyusul")*.
+   - Status pengerjaan dikelola oleh **Kominfo** (dan Ketua/Wakil): `Diajukan` → `Diproses` → `Selesai` (+ catatan/link hasil desain).
+8. **Catatan Undangan yang Dihadiri (Divisi Eksternal → Publikasi IG Kominfo)**:
+   - Diinput di halaman **Divisi Eksternal** (`/app/unit/eksternal`), lalu **video & datanya otomatis masuk ke dashboard Kominfo** (`/app/unit/kominfo`) untuk dipublikasikan ke **Instagram IMMAPA**.
+   - Mencatat Nama Acara, Pengundang/Instansi, Tanggal & Waktu, Lokasi, Perwakilan IMMAPA yang Hadir, Status (`Hadir`, `Akan Dihadiri`, `Tidak Hadir`), Catatan/Ringkasan, dan **Video Dokumentasi (wajib durasi minimal 7 detik & maksimal 15 detik, divalidasi otomatis)**.
+   - Kominfo dapat memutar, mengunduh video, dan menandai status **Sudah Dipublikasikan ke IG IMMAPA**.
+9. **Struktur Repo**: Dipisah menjadi `frontend/` (React + Vite + TypeScript) dan `backend/` (NestJS + Fastify + Prisma PostgreSQL).
 
 ---
 
@@ -51,7 +60,7 @@
 - **INTI**:
   - **Sekretaris**: buku agenda surat, antrian persetujuan, MOM rapat pleno dan rapat inti.
   - **Bendahara**: Kas Kabinet beserta notanya.
-- **DIVISI**: Seni Budaya, Pengabdian Masyarakat, Eksternal, Internal, Bisnis & Kreatif — masing-masing berisi proker, dana proker, MOM, dan surat milik divisi tersebut.
+- **DIVISI**: Seni Budaya, Pengabdian Masyarakat, Eksternal, Internal, Bisnis & Kreatif, Kominfo — masing-masing berisi proker, dana proker, MOM, dan surat milik divisi tersebut.
 - **EVENT**: Cendrawaku — proker, dana proker, MOM, dan surat milik panitia Cendrawaku.
 - **Pengaturan**: anggota, jenis surat, jenis rapat, sumber dana, periode kabinet.
 
@@ -167,3 +176,23 @@ Daftar 14 proker awal (2027):
 - **Frontend**: React + TypeScript + Vite + React Router + TanStack Query + React Hook Form + Zod + Tailwind CSS + Framer Motion.
 - **Backend**: NestJS + TypeScript + PostgreSQL (Prisma/TypeORM), bcrypt + JWT, RBAC Guard, `SELECT ... FOR UPDATE` untuk penomoran surat anti-dobel, interceptor activity log, `@nestjs/schedule` untuk notifikasi H-1, `exceljs`, object storage (Cloudflare R2 / Supabase Storage / S3) untuk nota & PDF surat.
 - **Deployment**: Frontend dan backend terpisah.
+
+---
+
+## J. STANDAR KEAMANAN SIBER (SECURITY CHECKLIST WAJIB)
+
+Seluruh poin di bawah ini wajib diterapkan dan diverifikasi sebelum deployment produksi:
+
+1. **Ownership > Autentikasi** — Selalu cek `assertUnitAccess` (kepemilikan divisi/unit) pada **semua operasi write** (`POST`, `PATCH`, `DELETE`), bukan sekadar mengecek apakah user sudah login.
+2. **Fail-Fast `JWT_SECRET`** — Aplikasi **wajib gagal start** jika `JWT_SECRET` kosong/tidak diset di environment; **hapus semua fallback seperti `'dev-secret'`**.
+3. **Hardening Login** — Terapkan **rate limit / throttle 5 percobaan per 15 menit** pada endpoint login, gunakan **pesan error generik** (tidak membocorkan apakah NIM terdaftar atau password yang salah), dan pakai **`bcrypt` cost 12**.
+4. **Keamanan Upload File** — Wajib **whitelist ekstensi**, validasi **magic bytes** (isi biner asli file, bukan cuma ekstensi), simpan nama file sebagai **UUID**, dan akses file **harus terautentikasi** (bukan URL publik terbuka).
+5. **Penomoran Surat & MOM Atomik** — Increment nomor surat & MOM wajib berada di dalam **transaksi database atomik** (mencegah nomor dobel saat request bersamaan / concurrent).
+6. **Audit Trail & Anomali** — `ActivityLog` bersifat **append-only** (tidak boleh diubah/dihapus) pada semua operasi write, dilengkapi **dashboard deteksi anomali**.
+7. **Validasi Input Ketat & Anti SQL Injection** — Wajib menggunakan **DTO + `ValidationPipe({ whitelist: true })`** di setiap endpoint, dan **melarang keras `$queryRawUnsafe`**.
+8. **Performa & Anti-DoS Query** — **Pagination wajib** di endpoint list, indeks komposit **`(periodId, unitId)`** di tabel utama, dan hindari **N+1 query**.
+9. **Soft Delete User** — User yang keluar hanya **dinonaktifkan (`aktif = false` / soft delete)**, jangan pernah **hard delete** agar riwayat surat, MOM, dan audit log tetap utuh.
+10. **Bukti Lulus Test Negatif Wajib** — Harus ada pengujian otomatis (dan bukti lulus) untuk skenario negatif, minimal:
+    - `403 Forbidden` saat divisi mencoba mengubah/menulis data divisi lain (antar-divisi).
+    - `401 Unauthorized` saat mengakses endpoint dengan token expired / tidak valid.
+    - `400 Bad Request` saat mencoba mengunggah file berbahaya (misal `.exe` atau file dengan magic bytes palsu).

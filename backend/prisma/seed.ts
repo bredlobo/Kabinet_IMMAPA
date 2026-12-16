@@ -40,6 +40,7 @@ async function main() {
     { id: 'eksternal', nama: 'Eksternal', type: UnitType.DIVISI },
     { id: 'internal', nama: 'Internal', type: UnitType.DIVISI },
     { id: 'bisnis', nama: 'Bisnis & Kreatif', type: UnitType.DIVISI },
+    { id: 'kominfo', nama: 'Kominfo', type: UnitType.DIVISI },
     { id: 'cendrawaku', nama: 'Cendrawaku', type: UnitType.EVENT },
   ]
 
@@ -51,8 +52,8 @@ async function main() {
     })
   }
 
-  // 3. Demo Users (5 Core Roles)
-  const passwordHash = await bcrypt.hash('immapa123', 10)
+  // 3. Demo Users (5 Core Roles) — bcrypt cost 12
+  const passwordHash = await bcrypt.hash('immapa123', 12)
   const demoUsers: Array<{
     nim: string
     nama: string
@@ -68,6 +69,7 @@ async function main() {
     { nim: '1101000007', nama: 'Divisi Internal (Demo)', unitId: 'internal', role: Role.DIVISI },
     { nim: '1101000008', nama: 'Divisi Bisnis & Kreatif (Demo)', unitId: 'bisnis', role: Role.DIVISI },
     { nim: '1101000009', nama: 'Cendrawaku (Demo)', unitId: 'cendrawaku', role: Role.CENDRAWAKU },
+    { nim: '1101000010', nama: 'Divisi Kominfo (Demo)', unitId: 'kominfo', role: Role.DIVISI },
   ]
 
   for (const u of demoUsers) {

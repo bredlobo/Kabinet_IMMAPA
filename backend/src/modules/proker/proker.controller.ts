@@ -14,41 +14,42 @@ import {
   type JwtUser,
 } from '../../common/decorators/current-user.decorator'
 import { Roles } from '../../common/decorators/roles.decorator'
+import {
+  CreateProkerDto,
+  parsePagination,
+  UpdateProkerStatusDto,
+} from '../../common/dto/app.dto'
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard'
 import { RolesGuard } from '../../common/guards/roles.guard'
+import { assertActivePeriod } from '../../common/utils/security.utils'
 import { PrismaService } from '../../database/prisma.service'
 
 @Controller('proker')
 export class ProkerController {
   constructor(private readonly prisma: PrismaService) {}
 
-  // Publik: dapat diakses tanpa login untuk halaman awal (/)
+  // Publik: dapat diakses tanpa login untuk halaman awal (/), dengan pagination wajib
   @Get()
-  list(@Query('period') period = '2027') {
+  list(
+    @Query('period') period = '2027',
+    @Query('page') page = '1',
+    @Query('limit') limit = '50',
+  ) {
+    const { skip, take } = parsePagination(page, limit)
     return this.prisma.proker.findMany({
       where: { periodId: period },
       orderBy: [{ mulai: 'asc' }, { createdAt: 'desc' }],
+      skip,
+      take,
     })
   }
 
-  // Ketua & Wakil + Sekretaris Inti dapat menambah proker untuk divisi mana saja
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.KETUA_WAKIL, Role.SEKRETARIS_INTI)
   @Post()
-  async create(
-    @CurrentUser() user: JwtUser,
-    @Body()
-    body: {
-      periodId?: string
-      unitId: string
-      nama: string
-      mulai?: string | null
-      selesai?: string | null
-      tempat: string
-      status?: string
-    },
-  ) {
+  async create(@CurrentUser() user: JwtUser, @Body() body: CreateProkerDto) {
     const periodId = body.periodId || '2027'
+    await assertActivePeriod(this.prisma, periodId)
     const created = await this.prisma.proker.create({
       data: {
         periodId,
@@ -73,15 +74,17 @@ export class ProkerController {
     return created
   }
 
-  // Hanya Ketua & Wakil yang dapat mengubah status proker
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.KETUA_WAKIL)
   @Patch(':id/status')
   async setStatus(
     @CurrentUser() user: JwtUser,
     @Param('id') id: string,
-    @Body() body: { status: string },
+    @Body() body: UpdateProkerStatusDto,
   ) {
+    const before = await this.prisma.proker.findUniqueOrThrow({ where: { id } })
+    await assertActivePeriod(this.prisma, before.periodId)
+
     const updated = await this.prisma.proker.update({
       where: { id },
       data: { status: body.status },
@@ -91,7 +94,7 @@ export class ProkerController {
       data: {
         periodId: updated.periodId,
         by: user.nama,
-        aksi: `Ubah status proker "${updated.nama}" → ${body.status}`,
+        aksi: `Ubah status proker "${updated.nama}": ${before.status} → ${body.status}`,
         modul: 'Proker',
       },
     })

@@ -146,3 +146,44 @@ export interface MasterItem {
 }
 
 export type MasterItemKey = 'js' | 'jr' | 'sd'
+
+export type PosterStatus = 'Diajukan' | 'Diproses' | 'Selesai'
+
+export interface PosterRequest {
+  id: string
+  unitId: string
+  jabatan: string
+  namaLengkap: string
+  noTelp: string
+  namaKegiatan: string
+  detailKegiatan: string
+  jenisKegiatan: 'Dalam kampus' | 'Luar kampus'
+  timeline: string
+  lokasi: string
+  kebutuhanDesain: string[]
+  ukuranBanner: string
+  temaJudul: string
+  caption: string
+  status: PosterStatus
+  catatanKominfo?: string
+  by: string
+  tgl: string
+}
+
+export type UndanganStatus = 'Akan Dihadiri' | 'Hadir' | 'Tidak Hadir'
+
+export interface UndanganEksternal {
+  id: string
+  namaAcara: string
+  penyelenggara: string
+  tgl: string
+  waktu: string
+  tempat: string
+  perwakilan: string
+  status: UndanganStatus
+  catatan: string
+  dokumentasi: string
+  videoDurasi?: number
+  publikasiIg?: boolean
+  by: string
+}

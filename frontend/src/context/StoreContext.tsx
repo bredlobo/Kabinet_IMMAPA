@@ -23,10 +23,14 @@ import type {
   MasterItemKey,
   Member,
   Mom,
+  PosterRequest,
+  PosterStatus,
   Rapat,
   Surat,
   SuratStatus,
   Transaksi,
+  UndanganEksternal,
+  UndanganStatus,
 } from '../types'
 import { useAuth } from './AuthContext'
 
@@ -37,6 +41,8 @@ function useStoreState() {
   const [mom, setMom] = useState<Mom[]>(momSeed)
   const [rapat, setRapat] = useState<Rapat[]>(rapatSeed)
   const [trx, setTrx] = useState<Transaksi[]>(transaksiSeed)
+  const [posters, setPosters] = useState<PosterRequest[]>([])
+  const [undangans, setUndangans] = useState<UndanganEksternal[]>([])
   const [members, setMembers] = useState<Member[]>(membersSeed)
   const [jenisSurat, setJenisSurat] = useState<MasterItem[]>(jenisSuratSeed)
   const [jenisRapat, setJenisRapat] = useState<MasterItem[]>(jenisRapatSeed)
@@ -56,6 +62,8 @@ function useStoreState() {
       api.listMom(period).catch(() => null),
       api.listRapat(period).catch(() => null),
       api.listKeuangan(period).catch(() => null),
+      api.listPoster(period).catch(() => null),
+      api.listUndangan(period).catch(() => null),
       api.listMembers().catch(() => null),
       api.getCounters(period).catch(() => null),
       api.listMasterItems().catch(() => null),
@@ -66,6 +74,8 @@ function useStoreState() {
         momRows,
         rapatRows,
         trxRows,
+        posterRows,
+        undanganRows,
         memberRows,
         counters,
         masters,
@@ -76,6 +86,8 @@ function useStoreState() {
         if (momRows) setMom(momRows)
         if (rapatRows) setRapat(rapatRows)
         if (trxRows) setTrx(trxRows)
+        if (posterRows) setPosters(posterRows)
+        if (undanganRows) setUndangans(undanganRows)
         if (memberRows) setMembers(memberRows)
         if (counters) {
           setNomorSurat(counters.nomorSurat)
@@ -127,6 +139,8 @@ function useStoreState() {
     mom,
     rapat,
     trx,
+    posters,
+    undangans,
     members,
     jenisSurat,
     jenisRapat,
@@ -251,27 +265,19 @@ function useStoreState() {
       api.replaceSuratFile(id, fileName, fileUrl).catch(() => {})
     },
 
-    addMom: (
+    addMom: async (
       payload: Omit<Mom, 'id' | 'nomor'> & { nomor?: string },
       by: string,
-    ): Mom => {
+    ): Promise<Mom> => {
       const tanggal = payload.tgl ? new Date(payload.tgl) : new Date()
       const validDate = Number.isNaN(tanggal.getTime()) ? new Date() : tanggal
+      const currentMomSeq = nomorMom
       const nextMomSeq = nomorMom + 1
-      const autoNomor = `${String(nextMomSeq).padStart(3, '0')}/MOM/IMMAPA/${ROMAN_MONTHS[validDate.getMonth()]}/${validDate.getFullYear()}`
+      const autoNomor = `${String(currentMomSeq).padStart(3, '0')}/MOM/IMMAPA/${ROMAN_MONTHS[validDate.getMonth()]}/${validDate.getFullYear()}`
       const finalNomor = payload.nomor?.trim() || autoNomor
-      const tempId = `m${Date.now()}`
-      const created: Mom = {
-        ...payload,
-        id: tempId,
-        nomor: finalNomor,
-      }
-      setMom((prev) => [created, ...prev])
-      setNomorMom(nextMomSeq)
-      recordLog(by, `Membuat MOM ${finalNomor} (${payload.jenis})`, 'MOM')
 
-      api
-        .addMom({
+      try {
+        const saved = await api.addMom({
           periodId: period,
           unitId: payload.unitId,
           jenis: payload.jenis,
@@ -281,12 +287,21 @@ function useStoreState() {
           tempat: payload.tempat,
           rapatId: payload.rapatId,
         })
-        .then((saved) => {
-          setMom((prev) => prev.map((x) => (x.id === tempId ? saved : x)))
-        })
-        .catch(() => {})
-
-      return created
+        setMom((prev) => [saved, ...prev])
+        setNomorMom(nextMomSeq)
+        recordLog(by, `Membuat MOM ${saved.nomor} (${saved.jenis})`, 'MOM')
+        return saved
+      } catch {
+        const fallback: Mom = {
+          ...payload,
+          id: `m${Date.now()}`,
+          nomor: finalNomor,
+        }
+        setMom((prev) => [fallback, ...prev])
+        setNomorMom(nextMomSeq)
+        recordLog(by, `Membuat MOM ${finalNomor} (${payload.jenis})`, 'MOM')
+        return fallback
+      }
     },
 
     updateMom: (id: string, patch: Partial<Mom>, by: string) => {
@@ -337,6 +352,108 @@ function useStoreState() {
           setTrx((prev) => prev.map((x) => (x.id === tempId ? saved : x)))
         })
         .catch(() => {})
+    },
+
+    addPoster: (
+      payload: Omit<PosterRequest, 'id' | 'status' | 'tgl' | 'by'>,
+      by: string,
+    ) => {
+      const tempId = `pr${Date.now()}`
+      const optimistic: PosterRequest = {
+        ...payload,
+        id: tempId,
+        status: 'Diajukan',
+        by,
+        tgl: new Date().toISOString().slice(0, 10),
+      }
+      setPosters((prev) => [optimistic, ...prev])
+      recordLog(by, `Request desain "${payload.namaKegiatan}" → Kominfo`, 'Kominfo')
+
+      api
+        .addPoster({ ...payload, periodId: period })
+        .then((saved) => {
+          setPosters((prev) => prev.map((x) => (x.id === tempId ? saved : x)))
+        })
+        .catch(() => {})
+    },
+
+    setPosterStatus: (
+      id: string,
+      status: PosterStatus,
+      by: string,
+      catatanKominfo?: string,
+    ) => {
+      setPosters((prev) =>
+        prev.map((item) =>
+          item.id === id
+            ? {
+                ...item,
+                status,
+                catatanKominfo: catatanKominfo ?? item.catatanKominfo,
+              }
+            : item,
+        ),
+      )
+      recordLog(by, `Status request desain → ${status}`, 'Kominfo')
+      api.setPosterStatus(id, status, catatanKominfo).catch(() => {})
+    },
+
+    addUndangan: (
+      payload: Omit<UndanganEksternal, 'id' | 'by'>,
+      by: string,
+    ) => {
+      const tempId = `und${Date.now()}`
+      const optimistic: UndanganEksternal = {
+        ...payload,
+        id: tempId,
+        by,
+      }
+      setUndangans((prev) => [optimistic, ...prev])
+      recordLog(
+        by,
+        `Catat undangan eksternal: ${payload.namaAcara} (${payload.penyelenggara})`,
+        'Eksternal',
+      )
+
+      api
+        .addUndangan({ ...payload, periodId: period })
+        .then((saved) => {
+          setUndangans((prev) => prev.map((x) => (x.id === tempId ? saved : x)))
+        })
+        .catch(() => {})
+    },
+
+    setUndanganStatus: (
+      id: string,
+      status: UndanganStatus,
+      by: string,
+      catatan?: string,
+    ) => {
+      setUndangans((prev) =>
+        prev.map((item) =>
+          item.id === id
+            ? { ...item, status, catatan: catatan ?? item.catatan }
+            : item,
+        ),
+      )
+      recordLog(by, `Status undangan eksternal → ${status}`, 'Eksternal')
+      api.setUndanganStatus(id, status, catatan).catch(() => {})
+    },
+
+    toggleUndanganPublikasiIg: (id: string, by: string) => {
+      let nextVal = true
+      setUndangans((prev) =>
+        prev.map((item) => {
+          if (item.id !== id) return item
+          nextVal = !item.publikasiIg
+          return { ...item, publikasiIg: nextVal }
+        }),
+      )
+      recordLog(
+        by,
+        `Status publikasi IG undangan eksternal → ${nextVal ? 'Sudah Dipublikasi' : 'Belum Dipublikasi'}`,
+        'Kominfo',
+      )
     },
 
     addMember: (member: Member, by: string) => {

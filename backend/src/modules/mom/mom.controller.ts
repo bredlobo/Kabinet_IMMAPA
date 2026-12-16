@@ -9,12 +9,19 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common'
+import { Prisma } from '@prisma/client'
 import {
   CurrentUser,
   type JwtUser,
 } from '../../common/decorators/current-user.decorator'
+import {
+  CreateMomDto,
+  parsePagination,
+  UpdateMomDto,
+} from '../../common/dto/app.dto'
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard'
 import { assertUnitAccess, RolesGuard } from '../../common/guards/roles.guard'
+import { assertActivePeriod } from '../../common/utils/security.utils'
 import { PrismaService } from '../../database/prisma.service'
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII']
@@ -25,7 +32,13 @@ export class MomController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Get()
-  list(@Query('period') period = '2027', @Query('unitId') unitId?: string) {
+  list(
+    @Query('period') period = '2027',
+    @Query('unitId') unitId?: string,
+    @Query('page') page = '1',
+    @Query('limit') limit = '50',
+  ) {
+    const { skip, take } = parsePagination(page, limit)
     return this.prisma.mom.findMany({
       where: {
         periodId: period,
@@ -33,6 +46,8 @@ export class MomController {
       },
       include: { tasks: true },
       orderBy: { createdAt: 'desc' },
+      skip,
+      take,
     })
   }
 
@@ -46,94 +61,70 @@ export class MomController {
     return mom
   }
 
-  // Buat MOM (popup 4 field: jenis, tgl, pembuat/by, nomor) + naikkan counter nomorMom secara atomik
   @Post()
-  async create(
-    @CurrentUser() user: JwtUser,
-    @Body()
-    body: {
-      periodId?: string
-      unitId?: string
-      jenis: string
-      tgl: string
-      by?: string
-      nomor?: string
-      tempat?: string
-      rapatId?: string
-    },
-  ) {
+  async create(@CurrentUser() user: JwtUser, @Body() body: CreateMomDto) {
     const periodId = body.periodId || '2027'
     const unitId = body.unitId || 'sekretaris'
     assertUnitAccess(user, unitId)
+    await assertActivePeriod(this.prisma, periodId)
 
-    return this.prisma.$transaction(async (tx) => {
-      const updatedPeriod = await tx.period.update({
-        where: { id: periodId },
-        data: { nomorMom: { increment: 1 } },
-      })
+    return this.prisma.$transaction(
+      async (tx) => {
+        const currentPeriod = await tx.period.findUniqueOrThrow({
+          where: { id: periodId },
+        })
+        await tx.period.update({
+          where: { id: periodId },
+          data: { nomorMom: { increment: 1 } },
+        })
 
-      const dateObj = body.tgl ? new Date(body.tgl) : new Date()
-      const validDate = Number.isNaN(dateObj.getTime()) ? new Date() : dateObj
-      const seq = String(updatedPeriod.nomorMom).padStart(3, '0')
-      const autoNomor = `${seq}/MOM/IMMAPA/${ROMAN[validDate.getMonth()]}/${validDate.getFullYear()}`
+        const dateObj = body.tgl ? new Date(body.tgl) : new Date()
+        const validDate = Number.isNaN(dateObj.getTime()) ? new Date() : dateObj
+        const seq = String(currentPeriod.nomorMom).padStart(3, '0')
+        const autoNomor = `${seq}/MOM/IMMAPA/${ROMAN[validDate.getMonth()]}/${validDate.getFullYear()}`
 
-      const created = await tx.mom.create({
-        data: {
-          periodId,
-          unitId,
-          jenis: body.jenis,
-          tgl: body.tgl,
-          by: body.by?.trim() || user.nama,
-          nomor: body.nomor?.trim() || autoNomor,
-          tempat: body.tempat || '',
-          agenda: `Rapat ${body.jenis}`,
-          agendaItems: [''],
-          rapatId: body.rapatId || null,
-        },
-        include: { tasks: true },
-      })
+        const created = await tx.mom.create({
+          data: {
+            periodId,
+            unitId,
+            jenis: body.jenis,
+            tgl: body.tgl,
+            by: body.by?.trim() || user.nama,
+            nomor: body.nomor?.trim() || autoNomor,
+            tempat: body.tempat || '',
+            agenda: `Rapat ${body.jenis}`,
+            agendaItems: [''],
+            rapatId: body.rapatId || null,
+          },
+          include: { tasks: true },
+        })
 
-      await tx.activityLog.create({
-        data: {
-          periodId,
-          by: user.nama,
-          aksi: `Membuat MOM ${created.nomor} (${created.jenis})`,
-          modul: 'MOM',
-        },
-      })
+        await tx.activityLog.create({
+          data: {
+            periodId,
+            by: user.nama,
+            aksi: `Membuat MOM ${created.nomor} (${created.jenis})`,
+            modul: 'MOM',
+          },
+        })
 
-      return created
-    })
+        return created
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    )
   }
 
-  // Simpan isi halaman Notulensi (Daftar Hadir [Hadir/Izin/Tanpa Keterangan], Agenda, Pembahasan, Tindak Lanjut)
   @Patch(':id')
   async update(
     @CurrentUser() user: JwtUser,
     @Param('id') id: string,
-    @Body()
-    body: {
-      nomor?: string
-      tempat?: string
-      hadir?: string[]
-      izin?: string[]
-      tanpaKeterangan?: string[]
-      agenda?: string
-      agendaItems?: string[]
-      bahas?: string
-      putusan?: string
-      tasks?: Array<{
-        nama: string
-        pj: string
-        tenggat: string
-        selesai: boolean
-      }>
-    },
+    @Body() body: UpdateMomDto,
   ) {
     const existing = await this.prisma.mom.findUnique({ where: { id } })
     if (!existing) throw new NotFoundException('MOM tidak ditemukan')
 
     assertUnitAccess(user, existing.unitId)
+    await assertActivePeriod(this.prisma, existing.periodId)
 
     return this.prisma.$transaction(async (tx) => {
       if (body.tasks) {
@@ -182,13 +173,35 @@ export class MomController {
   }
 
   @Patch('tasks/:taskId/toggle')
-  async toggleTask(@Param('taskId') taskId: string) {
-    const task = await this.prisma.momTask.findUnique({ where: { id: taskId } })
+  async toggleTask(
+    @CurrentUser() user: JwtUser,
+    @Param('taskId') taskId: string,
+  ) {
+    const task = await this.prisma.momTask.findUnique({
+      where: { id: taskId },
+      include: { mom: true },
+    })
     if (!task) throw new NotFoundException('Tugas tidak ditemukan')
 
-    return this.prisma.momTask.update({
+    // Ownership > Autentikasi: hanya PJ atau pemilik unit MOM yang boleh toggle
+    if (task.pj !== user.nama) {
+      assertUnitAccess(user, task.mom.unitId)
+    }
+
+    const updated = await this.prisma.momTask.update({
       where: { id: taskId },
       data: { selesai: !task.selesai },
     })
+
+    await this.prisma.activityLog.create({
+      data: {
+        periodId: task.mom.periodId,
+        by: user.nama,
+        aksi: `Tugas "${task.nama}" → ${updated.selesai ? 'Selesai' : 'Belum'}`,
+        modul: 'MOM',
+      },
+    })
+
+    return updated
   }
 }

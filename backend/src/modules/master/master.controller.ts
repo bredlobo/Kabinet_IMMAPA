@@ -14,6 +14,11 @@ import {
   type JwtUser,
 } from '../../common/decorators/current-user.decorator'
 import { Roles } from '../../common/decorators/roles.decorator'
+import {
+  CreateMasterItemDto,
+  parsePagination,
+  UpdateCountersDto,
+} from '../../common/dto/app.dto'
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard'
 import { RolesGuard } from '../../common/guards/roles.guard'
 import { PrismaService } from '../../database/prisma.service'
@@ -38,17 +43,11 @@ export class MasterController {
     }
   }
 
-  // Hanya Ketua & Wakil dan Sekretaris Inti yang bisa mengubah No. Surat / No. MOM
   @Roles(Role.KETUA_WAKIL, Role.SEKRETARIS_INTI)
   @Patch('counters')
   async updateCounters(
     @CurrentUser() user: JwtUser,
-    @Body()
-    body: {
-      periodId?: string
-      nomorSurat?: number
-      nomorMom?: number
-    },
+    @Body() body: UpdateCountersDto,
   ) {
     const periodId = body.periodId || '2027'
     const data: { nomorSurat?: number; nomorMom?: number } = {}
@@ -81,16 +80,26 @@ export class MasterController {
   }
 
   @Get('items')
-  listItems(@Query('category') category?: MasterCategory) {
+  listItems(
+    @Query('category') category?: MasterCategory,
+    @Query('page') page = '1',
+    @Query('limit') limit = '100',
+  ) {
+    const { skip, take } = parsePagination(page, limit)
     return this.prisma.masterItem.findMany({
       where: category ? { category } : undefined,
       orderBy: { nama: 'asc' },
+      skip,
+      take,
     })
   }
 
   @Post('items')
-  createItem(@Body() body: { category: MasterCategory; nama: string }) {
-    return this.prisma.masterItem.create({
+  async createItem(
+    @CurrentUser() user: JwtUser,
+    @Body() body: CreateMasterItemDto,
+  ) {
+    const created = await this.prisma.masterItem.create({
       data: {
         category: body.category,
         nama: body.nama.trim(),
@@ -98,16 +107,39 @@ export class MasterController {
         dipakai: false,
       },
     })
+
+    await this.prisma.activityLog.create({
+      data: {
+        periodId: '2027',
+        by: user.nama,
+        aksi: `Tambah master ${body.category}: ${created.nama}`,
+        modul: 'Pengaturan',
+      },
+    })
+
+    return created
   }
 
+  @Roles(Role.KETUA_WAKIL, Role.SEKRETARIS_INTI, Role.BENDAHARA_INTI)
   @Patch('items/:id/toggle')
-  async toggleItem(@Param('id') id: string) {
+  async toggleItem(@CurrentUser() user: JwtUser, @Param('id') id: string) {
     const item = await this.prisma.masterItem.findUniqueOrThrow({
       where: { id },
     })
-    return this.prisma.masterItem.update({
+    const updated = await this.prisma.masterItem.update({
       where: { id },
       data: { aktif: !item.aktif },
     })
+
+    await this.prisma.activityLog.create({
+      data: {
+        periodId: '2027',
+        by: user.nama,
+        aksi: `Ubah status master ${updated.nama} → ${updated.aktif ? 'Aktif' : 'Nonaktif'}`,
+        modul: 'Pengaturan',
+      },
+    })
+
+    return updated
   }
 }

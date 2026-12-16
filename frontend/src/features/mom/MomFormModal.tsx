@@ -58,11 +58,12 @@ export function MomFormModal({
     initialData.tgl || new Date().toISOString().slice(0, 10),
   )
   const [pembuat, setPembuat] = useState(user!.nama)
-  const nextMomPlaceholder = String(store.nomorMom + 1).padStart(3, '0')
+  const nextMomPlaceholder = String(store.nomorMom).padStart(3, '0')
   const [noUrut, setNoUrut] = useState('')
   const [customMode, setCustomMode] = useState(false)
   const [customNomor, setCustomNomor] = useState('')
   const [errors, setErrors] = useState<MomFormErrors>({})
+  const [saving, setSaving] = useState(false)
 
   const dateSuffix = buildDateSuffix(tgl)
   const finalNomor = customMode
@@ -74,7 +75,7 @@ export function MomFormModal({
     notify(`Nomor ${finalNomor} disalin`, 'info')
   }
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     const nextErrors: MomFormErrors = {}
     if (!jenis) nextErrors.jenis = 'Jenis rapat wajib dipilih'
     if (!tgl) nextErrors.tgl = 'Tanggal wajib diisi'
@@ -88,30 +89,38 @@ export function MomFormModal({
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return
 
-    const created = store.addMom(
-      {
-        jenis,
-        tgl,
-        tempat: initialData.tempat || '',
-        unitId: initialData.unitId || unitId || 'sekretaris',
-        hadir: [],
-        izin: [],
-        tanpaKeterangan: [],
-        agenda: `Rapat ${jenis}`,
-        agendaItems: [''],
-        bahas: '',
-        putusan: '',
-        tasks: [],
-        by: pembuat.trim(),
-        rapatId: initialData.rapatId || '',
-        nomor: finalNomor,
-      },
-      pembuat.trim(),
-    )
+    setSaving(true)
+    try {
+      const created = await store.addMom(
+        {
+          jenis,
+          tgl,
+          tempat: initialData.tempat || '',
+          unitId: initialData.unitId || unitId || 'sekretaris',
+          hadir: [],
+          izin: [],
+          tanpaKeterangan: [],
+          agenda: `Rapat ${jenis}`,
+          agendaItems: [''],
+          bahas: '',
+          putusan: '',
+          tasks: [],
+          by: pembuat.trim(),
+          rapatId: initialData.rapatId || '',
+          nomor: finalNomor,
+        },
+        pembuat.trim(),
+      )
 
-    notify(`MOM ${created.nomor} dibuat. Membuka halaman notulensi...`, 'success')
-    onClose()
-    navigate(`/app/mom/${created.id}`)
+      notify(
+        `MOM ${created.nomor} dibuat. Membuka halaman notulensi...`,
+        'success',
+      )
+      onClose()
+      navigate(`/app/mom/${created.id}`)
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -214,8 +223,12 @@ export function MomFormModal({
         )}
       </Field>
 
-      <button className="btn-crimson w-full mt-3" onClick={handleSubmit}>
-        Buat &amp; Buka Notulensi
+      <button
+        disabled={saving}
+        className="btn-crimson w-full mt-3"
+        onClick={handleSubmit}
+      >
+        {saving ? 'Menyimpan...' : 'Buat & Buka Notulensi'}
       </button>
     </Modal>
   )

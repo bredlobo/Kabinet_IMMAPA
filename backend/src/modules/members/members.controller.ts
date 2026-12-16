@@ -5,6 +5,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common'
 import { Role } from '@prisma/client'
@@ -14,20 +15,26 @@ import {
   type JwtUser,
 } from '../../common/decorators/current-user.decorator'
 import { Roles } from '../../common/decorators/roles.decorator'
+import { CreateMemberDto, parsePagination } from '../../common/dto/app.dto'
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard'
 import { RolesGuard } from '../../common/guards/roles.guard'
+import { BCRYPT_COST } from '../../config/env.validation'
 import { PrismaService } from '../../database/prisma.service'
 
+// Soft delete only: user dinonaktifkan lewat PATCH /:nim/toggle, tidak pernah hard delete
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('members')
 export class MembersController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Get()
-  async list() {
+  async list(@Query('page') page = '1', @Query('limit') limit = '100') {
+    const { skip, take } = parsePagination(page, limit)
     const users = await this.prisma.user.findMany({
       include: { memberships: true },
       orderBy: { nim: 'asc' },
+      skip,
+      take,
     })
 
     return users.map((u) => ({
@@ -43,18 +50,9 @@ export class MembersController {
 
   @Roles(Role.KETUA_WAKIL)
   @Post()
-  async create(
-    @CurrentUser() actor: JwtUser,
-    @Body()
-    body: {
-      nim: string
-      nama: string
-      unitId?: string
-      role?: Role
-    },
-  ) {
+  async create(@CurrentUser() actor: JwtUser, @Body() body: CreateMemberDto) {
     const tempPassword = Math.random().toString(36).slice(2, 10) + 'A1'
-    const passwordHash = await bcrypt.hash(tempPassword, 10)
+    const passwordHash = await bcrypt.hash(tempPassword, BCRYPT_COST)
 
     const user = await this.prisma.user.create({
       data: {
@@ -106,7 +104,7 @@ export class MembersController {
       data: {
         periodId: '2027',
         by: actor.nama,
-        aksi: `Ubah status anggota ${nim} → ${updated.aktif ? 'Aktif' : 'Nonaktif'}`,
+        aksi: `Soft-delete / ubah status anggota ${nim} → ${updated.aktif ? 'Aktif' : 'Nonaktif'}`,
         modul: 'Anggota',
       },
     })
@@ -121,7 +119,7 @@ export class MembersController {
     @Param('nim') nim: string,
   ) {
     const tempPassword = Math.random().toString(36).slice(2, 10) + 'A1'
-    const passwordHash = await bcrypt.hash(tempPassword, 10)
+    const passwordHash = await bcrypt.hash(tempPassword, BCRYPT_COST)
 
     await this.prisma.user.update({
       where: { nim },
