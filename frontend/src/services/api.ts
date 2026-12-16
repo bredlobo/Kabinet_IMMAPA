@@ -14,6 +14,15 @@ export const api = {
     return wait(period === '2027' ? [...prokerDb] : [])
   },
 
+  addProker(payload: Omit<Proker, 'id'>): Promise<Proker> {
+    const created: Proker = {
+      ...payload,
+      id: `p${Date.now()}`,
+    }
+    prokerDb = [created, ...prokerDb]
+    return wait(created)
+  },
+
   setStatus(id: string, status: ProkerStatus): Promise<boolean> {
     prokerDb = prokerDb.map((proker) =>
       proker.id === id ? { ...proker, status } : proker,

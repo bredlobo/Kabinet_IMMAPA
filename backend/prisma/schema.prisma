@@ -1,0 +1,225 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  KETUA_WAKIL
+  SEKRETARIS_INTI
+  BENDAHARA_INTI
+  DIVISI
+  CENDRAWAKU
+}
+
+enum UnitType {
+  INTI
+  DIVISI
+  EVENT
+}
+
+enum MasterCategory {
+  JENIS_SURAT
+  JENIS_RAPAT
+  SUMBER_DANA
+}
+
+model Period {
+  id         String   @id // contoh: "2027", "2026"
+  label      String
+  active     Boolean  @default(false)
+  nomorSurat Int      @default(0) // 1 urutan bersama Kabinet, Inti, Cendrawaku
+  nomorMom   Int      @default(0) // 1 urutan bersama khusus MOM
+  createdAt  DateTime @default(now())
+
+  prokers    Proker[]
+  surats     Surat[]
+  moms       Mom[]
+  rapats     Rapat[]
+  transaksis Transaksi[]
+  logs       ActivityLog[]
+}
+
+model Unit {
+  id   String   @id // sekretaris, bendahara, senbud, pengmas, eksternal, internal, bisnis, cendrawaku
+  nama String
+  type UnitType
+
+  prokers    Proker[]
+  surats     Surat[]
+  moms       Mom[]
+  rapats     Rapat[]
+  transaksis Transaksi[]
+}
+
+model User {
+  id                 String   @id @default(cuid())
+  nim                String   @unique
+  nama               String
+  passwordHash       String
+  mustChangePassword Boolean  @default(true)
+  aktif              Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  memberships Membership[]
+}
+
+model Membership {
+  id     String @id @default(cuid())
+  userId String
+  unitId String // "*" untuk KETUA_WAKIL, atau id unit
+  role   Role
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, unitId, role])
+  @@index([userId])
+}
+
+model Proker {
+  id        String   @id @default(cuid())
+  periodId  String
+  unitId    String
+  nama      String
+  mulai     String?
+  selesai   String?
+  tempat    String   // "Dalam kampus" | "Luar kampus"
+  status    String   @default("Belum berjalan") // "Belum berjalan" | "Sedang berjalan" | "Selesai" | "Batal"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  period     Period      @relation(fields: [periodId], references: [id])
+  unit       Unit        @relation(fields: [unitId], references: [id])
+  transaksis Transaksi[]
+
+  @@index([periodId, unitId])
+}
+
+model Surat {
+  id        String   @id @default(cuid())
+  periodId  String
+  unitId    String
+  jenis     String
+  perihal   String
+  tujuan    String
+  ket       String   @default("")
+  status    String   @default("Direview") // "Direview" | "Revisi" | "Selesai" | "Batal"
+  nomor     String?
+  catatan   String?
+  fileName  String?
+  fileUrl   String?
+  revisiKe  Int      @default(0)
+  by        String
+  tgl       String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  period Period @relation(fields: [periodId], references: [id])
+  unit   Unit   @relation(fields: [unitId], references: [id])
+
+  @@index([periodId, status])
+  @@index([periodId, unitId])
+}
+
+model Mom {
+  id              String   @id @default(cuid())
+  periodId        String
+  unitId          String
+  nomor           String
+  jenis           String
+  tgl             String
+  tempat          String   @default("")
+  hadir           String[] @default([])
+  izin            String[] @default([])
+  tanpaKeterangan String[] @default([])
+  agenda          String
+  agendaItems     String[] @default([])
+  bahas           String   @default("")
+  putusan         String   @default("")
+  by              String
+  rapatId         String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  period Period    @relation(fields: [periodId], references: [id])
+  unit   Unit      @relation(fields: [unitId], references: [id])
+  tasks  MomTask[]
+
+  @@index([periodId, unitId])
+}
+
+model MomTask {
+  id      String  @id @default(cuid())
+  momId   String
+  nama    String
+  pj      String
+  tenggat String
+  selesai Boolean @default(false)
+
+  mom Mom @relation(fields: [momId], references: [id], onDelete: Cascade)
+
+  @@index([momId])
+}
+
+model Rapat {
+  id        String   @id @default(cuid())
+  periodId  String
+  unitId    String
+  judul     String
+  tgl       String
+  tempat    String   @default("")
+  createdAt DateTime @default(now())
+
+  period Period @relation(fields: [periodId], references: [id])
+  unit   Unit   @relation(fields: [unitId], references: [id])
+
+  @@index([periodId, unitId])
+}
+
+model Transaksi {
+  id        String   @id @default(cuid())
+  periodId  String
+  unitId    String
+  prokerId  String?
+  tipe      String   // "Masuk" | "Keluar"
+  sumber    String   @default("") // Hanya diisi untuk tipe "Masuk"
+  tgl       String
+  nominal   Int
+  ket       String
+  nota      String
+  by        String
+  createdAt DateTime @default(now())
+
+  period Period  @relation(fields: [periodId], references: [id])
+  unit   Unit    @relation(fields: [unitId], references: [id])
+  proker Proker? @relation(fields: [prokerId], references: [id], onDelete: SetNull)
+
+  @@index([periodId, unitId])
+}
+
+model MasterItem {
+  id       String         @id @default(cuid())
+  category MasterCategory
+  nama     String
+  aktif    Boolean        @default(true)
+  dipakai  Boolean        @default(false)
+
+  @@unique([category, nama])
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  periodId  String
+  by        String
+  aksi      String
+  modul     String
+  createdAt DateTime @default(now())
+
+  period Period @relation(fields: [periodId], references: [id])
+
+  @@index([periodId, modul])
+}

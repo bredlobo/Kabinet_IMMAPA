@@ -1,9 +1,10 @@
 import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Download, Plus } from 'lucide-react'
 import { Modal } from '../../components/ui'
 import { useAuth } from '../../context/AuthContext'
 import { useStore } from '../../context/StoreContext'
-import { prokerSeed } from '../../data/mock'
+import { api } from '../../services/api'
 import { exportXlsx } from '../../utils/excel'
 import { formatRupiah } from '../../utils/format'
 import { TransaksiFormModal } from './TransaksiFormModal'
@@ -13,12 +14,17 @@ interface KeuanganPanelProps {
 }
 
 export function KeuanganPanel({ unitId }: KeuanganPanelProps) {
-  const { can, user } = useAuth()
+  const { can, user, period } = useAuth()
   const store = useStore()
   const [formOpen, setFormOpen] = useState(false)
   const [zoomedNota, setZoomedNota] = useState('')
 
-  const unitProkers = prokerSeed.filter((p) => p.unitId === unitId)
+  const { data: allProkers = [] } = useQuery({
+    queryKey: ['proker', period],
+    queryFn: () => api.listProker(period),
+  })
+
+  const unitProkers = allProkers.filter((p) => p.unitId === unitId)
   const rows = store.trx.filter((t) => t.unitId === unitId)
 
   const sumByProker = (prokerId: string, tipe: 'Masuk' | 'Keluar') =>

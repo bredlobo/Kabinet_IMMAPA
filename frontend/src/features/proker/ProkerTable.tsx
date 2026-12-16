@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarDays, MapPin } from 'lucide-react'
+import { CalendarDays, MapPin, Plus } from 'lucide-react'
 import {
   PROKER_STATUS_CLASS,
   PROKER_STATUS_LIST,
@@ -9,6 +10,7 @@ import { useToast } from '../../context/ToastContext'
 import { api } from '../../services/api'
 import type { ProkerStatus } from '../../types'
 import { formatProkerDate } from '../../utils/format'
+import { ProkerFormModal } from './ProkerFormModal'
 
 interface ProkerTableProps {
   unitId?: string
@@ -18,6 +20,7 @@ export function ProkerTable({ unitId }: ProkerTableProps) {
   const { period, can } = useAuth()
   const { notify } = useToast()
   const queryClient = useQueryClient()
+  const [addOpen, setAddOpen] = useState(false)
 
   const { data = [], isLoading } = useQuery({
     queryKey: ['proker', period],
@@ -47,9 +50,21 @@ export function ProkerTable({ unitId }: ProkerTableProps) {
             Daftar program kerja periode {period}
           </p>
         </div>
-        <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded-full bg-white/[0.06] text-navy-200 border border-white/15">
-          {rows.length} proker
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded-full bg-white/[0.06] text-navy-200 border border-white/15">
+            {rows.length} proker
+          </span>
+          {can('proker.add') && (
+            <button
+              type="button"
+              onClick={() => setAddOpen(true)}
+              className="btn-crimson !min-h-[38px] !px-3.5 text-xs"
+            >
+              <Plus size={15} />
+              Tambah Proker
+            </button>
+          )}
+        </div>
       </div>
 
       {isLoading && (
@@ -171,6 +186,13 @@ export function ProkerTable({ unitId }: ProkerTableProps) {
             </tbody>
           </table>
         </div>
+      )}
+
+      {addOpen && (
+        <ProkerFormModal
+          defaultUnitId={unitId}
+          onClose={() => setAddOpen(false)}
+        />
       )}
     </div>
   )
