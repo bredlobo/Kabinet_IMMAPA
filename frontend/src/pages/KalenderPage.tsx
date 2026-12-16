@@ -129,7 +129,7 @@ export function KalenderPage() {
   ].sort((a, b) => a.date.localeCompare(b.date))
 
   const openMomFromRapat = (rapat?: Rapat) => {
-    if (!rapat) return
+    if (!rapat || !can('rapat.add')) return
     setMomInit({
       tgl: rapat.tgl,
       tempat: rapat.tempat,
@@ -298,7 +298,7 @@ export function KalenderPage() {
                 {ev.type}
               </span>
               <span className="flex-1">{ev.label}</span>
-              {ev.rapat && ev.date <= today && (
+              {can('rapat.add') && ev.rapat && ev.date <= today && (
                 <button
                   className="underline text-navy-400 hover:text-white"
                   onClick={() => openMomFromRapat(ev.rapat)}

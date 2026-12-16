@@ -31,7 +31,7 @@ export class RapatController {
     })
   }
 
-  @Roles(Role.KETUA_WAKIL, Role.SEKRETARIS_INTI, Role.DIVISI, Role.CENDRAWAKU)
+  @Roles(Role.KETUA_WAKIL)
   @Post()
   async create(@CurrentUser() user: JwtUser, @Body() body: CreateRapatDto) {
     assertUnitAccess(user, body.unitId)

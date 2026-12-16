@@ -22,7 +22,7 @@ export const ROLE_PERMISSIONS: Record<Action, Role[]> = {
     'DIVISI',
     'CENDRAWAKU',
   ],
-  'rapat.add': ['KETUA_WAKIL', 'SEKRETARIS_INTI', 'DIVISI', 'CENDRAWAKU'],
+  'rapat.add': ['KETUA_WAKIL'],
   settings: ['KETUA_WAKIL'],
   export: [
     'KETUA_WAKIL',

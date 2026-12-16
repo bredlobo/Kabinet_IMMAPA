@@ -161,7 +161,7 @@ Daftar 14 proker awal (2027):
 
 ## H. FITUR PENDUKUNG & TAMBAHAN
 
-- **Kalender Kabinet**: tanggal proker (otomatis), jadwal rapat, tenggat tugas MOM; bulanan & mingguan; filter divisi.
+- **Kalender Kabinet**: tanggal proker (otomatis), jadwal rapat, tenggat tugas MOM; bulanan & mingguan; filter divisi. Semua anggota kabinet bisa melihat, namun **hanya Ketua & Wakil** yang dapat menambah/mengedit jadwal.
 - **Notifikasi Tugas**: ikon lonceng untuk PJ tugas MOM, H-1/overdue, surat menunggu persetujuan, status surat, dan jadwal rapat baru.
 - **Pencarian Global**: cari sekaligus di MOM, surat, proker, transaksi, dan anggota.
 - **Arsip Periode Sebelumnya**: tutup periode oleh Ketua/Wakil → periode lama read-only, nomor surat reset ke `001`, akun lama dinonaktifkan.
