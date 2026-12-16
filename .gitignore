@@ -6,3 +6,5 @@ uploads/
 *.log
 *.tsbuildinfo
 .DS_Store
+PERENCANAAN-WEB-KABINET-IMMAPA.md
+backend/README.md
