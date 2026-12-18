@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -64,6 +64,19 @@ export function MomDetailPage() {
 
   const [newPerson, setNewPerson] = useState('')
   const [targetBucket, setTargetBucket] = useState<AttendanceBucket>('hadir')
+  const agendaInputRefs = useRef<(HTMLInputElement | null)[]>([])
+
+  const focusAgendaInput = (index: number, moveCursorToEnd = true) => {
+    requestAnimationFrame(() => {
+      const el = agendaInputRefs.current[index]
+      if (!el) return
+      el.focus()
+      if (moveCursorToEnd) {
+        const len = el.value.length
+        el.setSelectionRange(len, len)
+      }
+    })
+  }
 
   // Sinkronkan state form jika data MOM selesai dimuat dari backend setelah refresh
   useEffect(() => {
@@ -449,15 +462,26 @@ export function MomDetailPage() {
 
       {/* SECTION 2: AGENDA */}
       <section className="card space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-head font-bold text-lg text-white flex items-center gap-2">
-            <ClipboardList size={18} className="text-navy-400" />
-            Agenda
-          </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-head font-bold text-lg text-white flex items-center gap-2">
+              <ClipboardList size={18} className="text-navy-400" />
+              Agenda
+            </h2>
+            {!isReadOnly && (
+              <p className="text-xs text-white/50">
+                Ketik poin agenda lalu tekan <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-white/80 font-mono text-[11px]">Enter</kbd> untuk otomatis membuat poin berikutnya di bawahnya
+              </p>
+            )}
+          </div>
           {!isReadOnly && (
             <button
               type="button"
-              onClick={() => setAgendaItems((prev) => [...prev, ''])}
+              onClick={() => {
+                const nextIdx = agendaItems.length
+                setAgendaItems((prev) => [...prev, ''])
+                focusAgendaInput(nextIdx)
+              }}
               className="btn-ghost !min-h-[36px] !px-3 text-xs"
             >
               <Plus size={14} />
@@ -470,9 +494,12 @@ export function MomDetailPage() {
           {agendaItems.map((item, idx) => (
             <div key={idx} className="flex items-center gap-2">
               <span className="w-7 h-7 rounded-lg bg-navy-600/30 border border-navy-400/35 text-xs font-mono font-bold text-navy-200 grid place-items-center shrink-0">
-                {idx + 1}
+                {idx + 1}.
               </span>
               <input
+                ref={(el) => {
+                  agendaInputRefs.current[idx] = el
+                }}
                 disabled={isReadOnly}
                 className="input flex-1"
                 placeholder={`Poin agenda ke-${idx + 1}...`}
@@ -482,6 +509,56 @@ export function MomDetailPage() {
                     prev.map((val, i) => (i === idx ? e.target.value : val)),
                   )
                 }
+                onKeyDown={(e) => {
+                  if (isReadOnly) return
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    const cursor = e.currentTarget.selectionStart ?? item.length
+                    const before = item.slice(0, cursor)
+                    const after = item.slice(cursor)
+                    setAgendaItems((prev) => [
+                      ...prev.slice(0, idx),
+                      before,
+                      after,
+                      ...prev.slice(idx + 1),
+                    ])
+                    focusAgendaInput(idx + 1, false)
+                  } else if (
+                    e.key === 'Backspace' &&
+                    item === '' &&
+                    agendaItems.length > 1
+                  ) {
+                    e.preventDefault()
+                    setAgendaItems((prev) => prev.filter((_, i) => i !== idx))
+                    focusAgendaInput(Math.max(0, idx - 1))
+                  } else if (e.key === 'ArrowUp' && idx > 0) {
+                    e.preventDefault()
+                    focusAgendaInput(idx - 1)
+                  } else if (
+                    e.key === 'ArrowDown' &&
+                    idx < agendaItems.length - 1
+                  ) {
+                    e.preventDefault()
+                    focusAgendaInput(idx + 1)
+                  }
+                }}
+                onPaste={(e) => {
+                  if (isReadOnly) return
+                  const text = e.clipboardData.getData('text')
+                  if (!text.includes('\n')) return
+                  e.preventDefault()
+                  const lines = text
+                    .split(/\r?\n/)
+                    .map((line) => line.replace(/^\s*(\d+[.)]|[-*•])\s*/, '').trim())
+                    .filter(Boolean)
+                  if (!lines.length) return
+                  setAgendaItems((prev) => [
+                    ...prev.slice(0, idx),
+                    ...lines,
+                    ...prev.slice(idx + 1),
+                  ])
+                  focusAgendaInput(idx + lines.length - 1)
+                }}
               />
               {!isReadOnly && agendaItems.length > 1 && (
                 <button

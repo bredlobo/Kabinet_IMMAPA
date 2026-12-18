@@ -3,11 +3,22 @@ import { Copy, Download, KeyRound, Upload } from 'lucide-react'
 import { Badge, Field, Modal, Tabs } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { useStore } from '../context/StoreContext'
-import { periods } from '../data/mock'
-import type { MasterItem, MasterItemKey } from '../types'
+import { useToast } from '../context/ToastContext'
+import { periods, units } from '../data/mock'
+import type { MasterItem, MasterItemKey, Role } from '../types'
 import { downloadMemberTemplate, readMembersXlsx } from '../utils/excel'
 
 const LOG_MODULES = ['Surat', 'MOM', 'Keuangan', 'Anggota', 'Kalender']
+const DIVISI_UNITS = units.filter((u) => u.type === 'DIVISI')
+
+const ROLE_OPTIONS: Array<{ value: Role; label: string; defaultUnit: string }> =
+  [
+    { value: 'DIVISI', label: 'Anggota / Pengurus Divisi', defaultUnit: 'senbud' },
+    { value: 'SEKRETARIS_INTI', label: 'Sekretaris Inti', defaultUnit: 'sekretaris' },
+    { value: 'BENDAHARA_INTI', label: 'Bendahara Inti', defaultUnit: 'bendahara' },
+    { value: 'CENDRAWAKU', label: 'Panitia Cendrawaku', defaultUnit: 'cendrawaku' },
+    { value: 'KETUA_WAKIL', label: 'Ketua / Wakil Ketua', defaultUnit: '*' },
+  ]
 
 function MasterItemList({
   itemKey,
@@ -64,6 +75,7 @@ function MasterItemList({
 export function PengaturanPage() {
   const { can, user, readOnly } = useAuth()
   const store = useStore()
+  const { notify } = useToast()
 
   const roles = user!.memberships.map((m) => m.role)
   const hasFullSettings = can('settings')
@@ -83,15 +95,22 @@ export function PengaturanPage() {
   ]
 
   const [activeTab, setActiveTab] = useState(tabs[0])
-  const [tempPassword, setTempPassword] = useState('')
+  const [tempPwInfo, setTempPwInfo] = useState<{
+    nama: string
+    nim: string
+    password: string
+  } | null>(null)
   const [closeStep, setCloseStep] = useState(0)
   const [logFilter, setLogFilter] = useState('')
   const [addMemberOpen, setAddMemberOpen] = useState(false)
   const [newMember, setNewMember] = useState({
     nim: '',
     nama: '',
-    jabatan: 'Anggota',
+    role: 'DIVISI' as Role,
+    unitId: 'senbud',
   })
+  const [memberError, setMemberError] = useState('')
+  const [savingMember, setSavingMember] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   if (!tabs.length) {
@@ -179,9 +198,23 @@ export function PengaturanPage() {
                   <button
                     className="btn btn-ghost"
                     disabled={readOnly}
-                    onClick={() =>
-                      setTempPassword(store.resetPw(member.nim, user!.nama))
-                    }
+                    onClick={async () => {
+                      try {
+                        const pw = await store.resetPw(member.nim, user!.nama)
+                        setTempPwInfo({
+                          nama: member.nama,
+                          nim: member.nim,
+                          password: pw,
+                        })
+                      } catch (err) {
+                        notify(
+                          err instanceof Error
+                            ? err.message
+                            : 'Gagal mereset password',
+                          'error',
+                        )
+                      }
+                    }}
                   >
                     <KeyRound size={16} />
                     Reset Password
@@ -276,67 +309,180 @@ export function PengaturanPage() {
         )}
       </div>
 
-      {tempPassword && (
-        <Modal title="Password Sementara" onClose={() => setTempPassword('')}>
-          <p className="num text-xl bg-white/[0.05] border border-white/10 rounded-xl p-3 break-all">
-            {tempPassword}
+      {tempPwInfo && (
+        <Modal
+          title="Password Sementara Akun"
+          onClose={() => setTempPwInfo(null)}
+        >
+          <p className="text-sm text-white/75 mb-3">
+            Berikan NIM &amp; password sementara ini ke{' '}
+            <b className="text-white">{tempPwInfo.nama}</b> (
+            <span className="num text-navy-200">{tempPwInfo.nim}</span>). Saat
+            login pertama kali, anggota wajib mengganti password sendiri.
+          </p>
+          <p className="num text-xl font-bold text-center tracking-wider bg-white/[0.06] border border-white/15 rounded-xl p-3.5 break-all text-white">
+            {tempPwInfo.password}
           </p>
           <button
             className="btn w-full mt-3"
-            onClick={() => navigator.clipboard?.writeText(tempPassword)}
+            onClick={() => {
+              const text = `NIM: ${tempPwInfo.nim}\nPassword Sementara: ${tempPwInfo.password}\n(Saat login pertama, silakan langsung ganti password baru)`
+              navigator.clipboard?.writeText(text)
+              notify('NIM & password sementara disalin', 'success')
+            }}
           >
             <Copy size={16} />
-            Salin
+            Salin Info Login
           </button>
         </Modal>
       )}
 
       {addMemberOpen && (
-        <Modal title="Tambah Anggota" onClose={() => setAddMemberOpen(false)}>
-          <Field label="NIM">
+        <Modal
+          title="Tambah Anggota"
+          onClose={() => {
+            setAddMemberOpen(false)
+            setMemberError('')
+          }}
+        >
+          <Field label="NIM (10 digit angka)">
             <input
               className="input num"
+              inputMode="numeric"
+              maxLength={10}
+              placeholder="Contoh: 1101000011"
               value={newMember.nim}
               onChange={(e) =>
-                setNewMember({ ...newMember, nim: e.target.value })
+                setNewMember({
+                  ...newMember,
+                  nim: e.target.value.replace(/\D/g, '').slice(0, 10),
+                })
               }
             />
           </Field>
-          <Field label="Nama">
+          <Field label="Nama Lengkap">
             <input
               className="input"
+              placeholder="Nama lengkap anggota"
               value={newMember.nama}
               onChange={(e) =>
                 setNewMember({ ...newMember, nama: e.target.value })
               }
             />
           </Field>
-          <Field label="Jabatan">
-            <input
+          <Field label="Jabatan / Hak Akses">
+            <select
               className="input"
-              value={newMember.jabatan}
-              onChange={(e) =>
-                setNewMember({ ...newMember, jabatan: e.target.value })
-              }
-            />
+              value={newMember.role}
+              onChange={(e) => {
+                const role = e.target.value as Role
+                const preset = ROLE_OPTIONS.find((r) => r.value === role)
+                setNewMember({
+                  ...newMember,
+                  role,
+                  unitId: preset?.defaultUnit || 'senbud',
+                })
+              }}
+            >
+              {ROLE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
           </Field>
+
+          {newMember.role === 'DIVISI' && (
+            <Field label="Pilih Divisi">
+              <select
+                className="input"
+                value={newMember.unitId}
+                onChange={(e) =>
+                  setNewMember({ ...newMember, unitId: e.target.value })
+                }
+              >
+                {DIVISI_UNITS.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.nama}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+
+          <p className="text-xs text-white/55 bg-white/[0.04] border border-white/10 rounded-xl p-3 mb-3">
+            Password sementara akan dibuat otomatis oleh sistem dan muncul
+            setelah disimpan. Anggota wajib mengganti password saat login
+            pertama.
+          </p>
+
+          {memberError && (
+            <p className="text-xs font-semibold text-maroon-300 mb-3">
+              {memberError}
+            </p>
+          )}
+
           <button
-            className="btn w-full"
-            onClick={() => {
-              if (!newMember.nim || !newMember.nama) return
-              store.addMember(
-                {
-                  nim: newMember.nim,
-                  nama: newMember.nama,
-                  jabatan: [newMember.jabatan],
-                  aktif: true,
-                },
-                user!.nama,
-              )
-              setAddMemberOpen(false)
+            disabled={savingMember}
+            className="btn-crimson w-full"
+            onClick={async () => {
+              if (!/^\d{10}$/.test(newMember.nim)) {
+                setMemberError('NIM harus tepat 10 digit angka')
+                return
+              }
+              if (!newMember.nama.trim()) {
+                setMemberError('Nama lengkap wajib diisi')
+                return
+              }
+
+              setMemberError('')
+              setSavingMember(true)
+              try {
+                const roleLabel =
+                  newMember.role === 'DIVISI'
+                    ? `Divisi ${DIVISI_UNITS.find((u) => u.id === newMember.unitId)?.nama ?? newMember.unitId}`
+                    : (ROLE_OPTIONS.find((r) => r.value === newMember.role)
+                        ?.label ?? newMember.role)
+
+                const { tempPassword } = await store.addMember(
+                  {
+                    nim: newMember.nim.trim(),
+                    nama: newMember.nama.trim(),
+                    jabatan: [roleLabel],
+                    aktif: true,
+                    role: newMember.role,
+                    unitId: newMember.unitId,
+                  },
+                  user!.nama,
+                )
+
+                const createdNim = newMember.nim.trim()
+                const createdNama = newMember.nama.trim()
+                setAddMemberOpen(false)
+                setNewMember({
+                  nim: '',
+                  nama: '',
+                  role: 'DIVISI',
+                  unitId: 'senbud',
+                })
+                setTempPwInfo({
+                  nama: createdNama,
+                  nim: createdNim,
+                  password: tempPassword,
+                })
+                notify(`Anggota ${createdNama} berhasil ditambahkan`, 'success')
+              } catch (err) {
+                setMemberError(
+                  err instanceof Error
+                    ? err.message
+                    : 'Gagal menambahkan anggota (cek apakah NIM sudah terdaftar)',
+                )
+              } finally {
+                setSavingMember(false)
+              }
             }}
           >
-            Simpan
+            {savingMember ? 'Menyimpan...' : 'Simpan & Buat Password Sementara'}
           </button>
         </Modal>
       )}

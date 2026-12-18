@@ -1,3 +1,4 @@
+import { units } from '../data/mock'
 import type {
   ActivityLog,
   MasterItem,
@@ -8,6 +9,7 @@ import type {
   Proker,
   ProkerStatus,
   Rapat,
+  Role,
   Surat,
   SuratStatus,
   Transaksi,
@@ -276,6 +278,13 @@ export const api = {
 
   // ===== MEMBERS =====
   async listMembers(): Promise<Member[]> {
+    const roleLabel: Record<string, string> = {
+      KETUA_WAKIL: 'Ketua / Wakil',
+      SEKRETARIS_INTI: 'Sekretaris Inti',
+      BENDAHARA_INTI: 'Bendahara Inti',
+      CENDRAWAKU: 'Cendrawaku',
+      DIVISI: 'Divisi',
+    }
     const rows = await request<
       Array<{
         nim: string
@@ -288,13 +297,23 @@ export const api = {
       nim: r.nim,
       nama: r.nama,
       aktif: r.aktif,
-      jabatan: r.memberships.map((m) =>
-        m.unitId === '*' ? m.role : `${m.role} (${m.unitId})`,
-      ),
+      jabatan: r.memberships.map((m) => {
+        if (m.role === 'DIVISI') {
+          const unitName =
+            units.find((u) => u.id === m.unitId)?.nama ?? m.unitId
+          return `Divisi ${unitName}`
+        }
+        return roleLabel[m.role] ?? m.role
+      }),
     }))
   },
 
-  addMember(payload: { nim: string; nama: string }) {
+  addMember(payload: {
+    nim: string
+    nama: string
+    unitId: string
+    role: Role
+  }) {
     return request<{ nim: string; nama: string; tempPassword: string }>(
       '/members',
       {

@@ -329,9 +329,22 @@ export function LoginPage() {
                 initial={{ opacity: 0, x: 10 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -10 }}
-                onSubmit={passwordForm.handleSubmit(() =>
-                  completeLogin(pendingUser),
-                )}
+                onSubmit={passwordForm.handleSubmit(async (values) => {
+                  try {
+                    setSubmitting(true)
+                    setError('')
+                    await api.changePassword(values.password)
+                    completeLogin(pendingUser)
+                  } catch (err) {
+                    setError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Gagal menyimpan password baru.',
+                    )
+                  } finally {
+                    setSubmitting(false)
+                  }
+                })}
                 className="space-y-4"
               >
                 <div className="w-11 h-11 rounded-2xl bg-maroon-500/20 border border-maroon-300/35 text-maroon-300 grid place-items-center">
@@ -346,6 +359,15 @@ export function LoginPage() {
                     sistem. Buat password baru minimal 8 karakter.
                   </p>
                 </div>
+
+                {error && (
+                  <div
+                    role="alert"
+                    className="rounded-xl bg-maroon-500/15 border border-maroon-300/40 px-3.5 py-2.5 text-maroon-300 font-medium text-sm"
+                  >
+                    {error}
+                  </div>
+                )}
 
                 <div>
                   <label className="block text-sm font-semibold text-white/85">

@@ -26,6 +26,7 @@ import type {
   PosterRequest,
   PosterStatus,
   Rapat,
+  Role,
   Surat,
   SuratStatus,
   Transaksi,
@@ -456,10 +457,27 @@ function useStoreState() {
       )
     },
 
-    addMember: (member: Member, by: string) => {
-      setMembers((prev) => [...prev, member])
-      recordLog(by, `Tambah anggota ${member.nama}`, 'Anggota')
-      api.addMember({ nim: member.nim, nama: member.nama }).catch(() => {})
+    addMember: async (
+      member: Member & { unitId: string; role: Role },
+      by: string,
+    ): Promise<{ tempPassword: string }> => {
+      const saved = await api.addMember({
+        nim: member.nim,
+        nama: member.nama,
+        unitId: member.unitId,
+        role: member.role,
+      })
+      setMembers((prev) => [
+        ...prev,
+        {
+          nim: member.nim,
+          nama: member.nama,
+          jabatan: member.jabatan,
+          aktif: true,
+        },
+      ])
+      recordLog(by, `Tambah anggota ${member.nama} (${member.nim})`, 'Anggota')
+      return { tempPassword: saved.tempPassword }
     },
 
     toggleMember: (nim: string, by: string) => {
@@ -472,10 +490,10 @@ function useStoreState() {
       api.toggleMember(nim).catch(() => {})
     },
 
-    resetPw: (nim: string, by: string): string => {
+    resetPw: async (nim: string, by: string): Promise<string> => {
+      const res = await api.resetPassword(nim)
       recordLog(by, `Reset password ${nim}`, 'Anggota')
-      api.resetPassword(nim).catch(() => {})
-      return Math.random().toString(36).slice(2, 10) + 'A1'
+      return res.tempPassword
     },
 
     addItem: (key: MasterItemKey, nama: string) => {
