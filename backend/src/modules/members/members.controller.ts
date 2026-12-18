@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  ForbiddenException,
   Get,
   Param,
   Patch,
@@ -20,6 +21,48 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard'
 import { RolesGuard } from '../../common/guards/roles.guard'
 import { BCRYPT_COST } from '../../config/env.validation'
 import { PrismaService } from '../../database/prisma.service'
+
+const CENDRAWAKU_ROLES: Role[] = [
+  Role.CENDRAWAKU,
+  Role.KADIV_CENDRAWAKU,
+  Role.KETUA_WAKIL_CENDRAWAKU,
+]
+
+function isCendrawakuUnit(unitId: string): boolean {
+  return unitId === 'cendrawaku' || unitId.startsWith('cendrawaku-')
+}
+
+function assertCanManageTarget(
+  actor: JwtUser,
+  targetRole: Role,
+  targetUnitId: string,
+): void {
+  if (actor.memberships.some((m) => m.role === Role.KETUA_WAKIL)) return
+
+  if (actor.memberships.some((m) => m.role === Role.KETUA_WAKIL_CENDRAWAKU)) {
+    if (CENDRAWAKU_ROLES.includes(targetRole) && isCendrawakuUnit(targetUnitId)) {
+      return
+    }
+    throw new ForbiddenException(
+      'Ketua & Wakil Cendrawaku hanya dapat mengelola panitia di lingkup Cendrawaku',
+    )
+  }
+
+  const kadivUnits = actor.memberships
+    .filter((m) => m.role === Role.KADIV_CENDRAWAKU)
+    .map((m) => m.unitId)
+  if (
+    kadivUnits.length > 0 &&
+    targetRole === Role.CENDRAWAKU &&
+    kadivUnits.includes(targetUnitId)
+  ) {
+    return
+  }
+
+  throw new ForbiddenException(
+    'Anda hanya dapat mengelola anggota di divisi Cendrawaku Anda sendiri',
+  )
+}
 
 // Soft delete only: user dinonaktifkan lewat PATCH /:nim/toggle, tidak pernah hard delete
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -48,10 +91,18 @@ export class MembersController {
     }))
   }
 
-  @Roles(Role.KETUA_WAKIL)
+  @Roles(
+    Role.KETUA_WAKIL,
+    Role.KETUA_WAKIL_CENDRAWAKU,
+    Role.KADIV_CENDRAWAKU,
+  )
   @Post()
   async create(@CurrentUser() actor: JwtUser, @Body() body: CreateMemberDto) {
-    const tempPassword = Math.random().toString(36).slice(2, 10) + 'A1'
+    const targetRole = body.role || Role.DIVISI
+    const targetUnitId = body.unitId || 'internal'
+    assertCanManageTarget(actor, targetRole, targetUnitId)
+
+    const tempPassword = '12345678'
     const passwordHash = await bcrypt.hash(tempPassword, BCRYPT_COST)
 
     const user = await this.prisma.user.create({
@@ -63,8 +114,8 @@ export class MembersController {
         aktif: true,
         memberships: {
           create: {
-            unitId: body.unitId || 'internal',
-            role: body.role || Role.DIVISI,
+            unitId: targetUnitId,
+            role: targetRole,
           },
         },
       },
@@ -89,12 +140,20 @@ export class MembersController {
     }
   }
 
-  @Roles(Role.KETUA_WAKIL)
+  @Roles(
+    Role.KETUA_WAKIL,
+    Role.KETUA_WAKIL_CENDRAWAKU,
+    Role.KADIV_CENDRAWAKU,
+  )
   @Patch(':nim/toggle')
   async toggle(@CurrentUser() actor: JwtUser, @Param('nim') nim: string) {
     const existing = await this.prisma.user.findUniqueOrThrow({
       where: { nim },
+      include: { memberships: true },
     })
+    for (const m of existing.memberships) {
+      assertCanManageTarget(actor, m.role, m.unitId)
+    }
     const updated = await this.prisma.user.update({
       where: { nim },
       data: { aktif: !existing.aktif },
@@ -112,13 +171,24 @@ export class MembersController {
     return { nim: updated.nim, aktif: updated.aktif }
   }
 
-  @Roles(Role.KETUA_WAKIL)
+  @Roles(
+    Role.KETUA_WAKIL,
+    Role.KETUA_WAKIL_CENDRAWAKU,
+    Role.KADIV_CENDRAWAKU,
+  )
   @Post(':nim/reset-password')
   async resetPassword(
     @CurrentUser() actor: JwtUser,
     @Param('nim') nim: string,
   ) {
-    const tempPassword = Math.random().toString(36).slice(2, 10) + 'A1'
+    const existing = await this.prisma.user.findUniqueOrThrow({
+      where: { nim },
+      include: { memberships: true },
+    })
+    for (const m of existing.memberships) {
+      assertCanManageTarget(actor, m.role, m.unitId)
+    }
+    const tempPassword = '12345678'
     const passwordHash = await bcrypt.hash(tempPassword, BCRYPT_COST)
 
     await this.prisma.user.update({

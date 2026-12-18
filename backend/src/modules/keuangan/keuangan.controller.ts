@@ -35,7 +35,14 @@ export class KeuanganController {
     })
   }
 
-  @Roles(Role.KETUA_WAKIL, Role.BENDAHARA_INTI, Role.DIVISI, Role.CENDRAWAKU)
+  @Roles(
+    Role.KETUA_WAKIL,
+    Role.BENDAHARA_INTI,
+    Role.DIVISI,
+    Role.CENDRAWAKU,
+    Role.KETUA_WAKIL_CENDRAWAKU,
+    Role.KADIV_CENDRAWAKU,
+  )
   @Post()
   async create(
     @CurrentUser() user: JwtUser,

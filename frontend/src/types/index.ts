@@ -10,6 +10,8 @@ export type Role =
   | 'BENDAHARA_INTI'
   | 'DIVISI'
   | 'CENDRAWAKU'
+  | 'KETUA_WAKIL_CENDRAWAKU'
+  | 'KADIV_CENDRAWAKU'
 
 export type UnitType = 'INTI' | 'DIVISI' | 'EVENT'
 
@@ -130,6 +132,7 @@ export interface Member {
   nama: string
   jabatan: string[]
   aktif: boolean
+  memberships?: Membership[]
 }
 
 export interface ActivityLog {

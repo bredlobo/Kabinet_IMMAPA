@@ -39,7 +39,11 @@ export function assertUnitAccess(user: JwtUser, targetUnitId: string): void {
     (m) =>
       m.unitId === '*' ||
       m.role === Role.SEKRETARIS_INTI ||
-      m.unitId === targetUnitId,
+      m.unitId === targetUnitId ||
+      ((m.role === Role.CENDRAWAKU || m.role === Role.KETUA_WAKIL_CENDRAWAKU) &&
+        m.unitId === 'cendrawaku' &&
+        (targetUnitId === 'cendrawaku' ||
+          targetUnitId.startsWith('cendrawaku-'))),
   )
   if (!allowed) {
     throw new ForbiddenException(

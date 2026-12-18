@@ -474,6 +474,7 @@ function useStoreState() {
           nama: member.nama,
           jabatan: member.jabatan,
           aktif: true,
+          memberships: [{ unitId: member.unitId, role: member.role }],
         },
       ])
       recordLog(by, `Tambah anggota ${member.nama} (${member.nim})`, 'Anggota')

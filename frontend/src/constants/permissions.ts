@@ -5,22 +5,40 @@ export const ROLE_LABELS: Record<Role, string> = {
   SEKRETARIS_INTI: 'Sekretaris Inti',
   BENDAHARA_INTI: 'Bendahara Inti',
   DIVISI: 'Divisi',
-  CENDRAWAKU: 'Cendrawaku',
+  CENDRAWAKU: 'Panitia Cendrawaku',
+  KETUA_WAKIL_CENDRAWAKU: 'Ketua & Wakil Cendrawaku',
+  KADIV_CENDRAWAKU: 'Kepala Divisi Cendrawaku',
 }
 
 export const ROLE_PERMISSIONS: Record<Action, Role[]> = {
   'proker.add': ['KETUA_WAKIL', 'SEKRETARIS_INTI'],
   'proker.status': ['KETUA_WAKIL'],
   'surat.approve': ['KETUA_WAKIL', 'SEKRETARIS_INTI'],
-  'surat.submit': ['KETUA_WAKIL', 'SEKRETARIS_INTI', 'DIVISI', 'CENDRAWAKU'],
+  'surat.submit': [
+    'KETUA_WAKIL',
+    'SEKRETARIS_INTI',
+    'DIVISI',
+    'CENDRAWAKU',
+    'KETUA_WAKIL_CENDRAWAKU',
+    'KADIV_CENDRAWAKU',
+  ],
   sekum: ['KETUA_WAKIL', 'SEKRETARIS_INTI'],
-  'finance.add': ['KETUA_WAKIL', 'BENDAHARA_INTI', 'DIVISI', 'CENDRAWAKU'],
+  'finance.add': [
+    'KETUA_WAKIL',
+    'BENDAHARA_INTI',
+    'DIVISI',
+    'CENDRAWAKU',
+    'KETUA_WAKIL_CENDRAWAKU',
+    'KADIV_CENDRAWAKU',
+  ],
   'mom.add': [
     'KETUA_WAKIL',
     'SEKRETARIS_INTI',
     'BENDAHARA_INTI',
     'DIVISI',
     'CENDRAWAKU',
+    'KETUA_WAKIL_CENDRAWAKU',
+    'KADIV_CENDRAWAKU',
   ],
   'rapat.add': ['KETUA_WAKIL'],
   settings: ['KETUA_WAKIL'],
@@ -30,6 +48,8 @@ export const ROLE_PERMISSIONS: Record<Action, Role[]> = {
     'BENDAHARA_INTI',
     'DIVISI',
     'CENDRAWAKU',
+    'KETUA_WAKIL_CENDRAWAKU',
+    'KADIV_CENDRAWAKU',
   ],
 }
 

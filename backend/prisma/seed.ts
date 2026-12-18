@@ -41,7 +41,11 @@ async function main() {
     { id: 'internal', nama: 'Internal', type: UnitType.DIVISI },
     { id: 'bisnis', nama: 'Bisnis & Kreatif', type: UnitType.DIVISI },
     { id: 'kominfo', nama: 'Kominfo', type: UnitType.DIVISI },
-    { id: 'cendrawaku', nama: 'Cendrawaku', type: UnitType.EVENT },
+    { id: 'cendrawaku', nama: 'Cendrawaku (Inti)', type: UnitType.EVENT },
+    { id: 'cendrawaku-logistik', nama: 'Cendrawaku · Logistik', type: UnitType.EVENT },
+    { id: 'cendrawaku-acara', nama: 'Cendrawaku · Acara', type: UnitType.EVENT },
+    { id: 'cendrawaku-danus', nama: 'Cendrawaku · Dana Usaha', type: UnitType.EVENT },
+    { id: 'cendrawaku-pr', nama: 'Cendrawaku · Public Relation', type: UnitType.EVENT },
   ]
 
   for (const unit of units) {

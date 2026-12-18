@@ -282,7 +282,9 @@ export const api = {
       KETUA_WAKIL: 'Ketua / Wakil',
       SEKRETARIS_INTI: 'Sekretaris Inti',
       BENDAHARA_INTI: 'Bendahara Inti',
-      CENDRAWAKU: 'Cendrawaku',
+      CENDRAWAKU: 'Panitia Cendrawaku',
+      KETUA_WAKIL_CENDRAWAKU: 'Ketua & Wakil Cendrawaku',
+      KADIV_CENDRAWAKU: 'Kadiv Cendrawaku',
       DIVISI: 'Divisi',
     }
     const rows = await request<
@@ -290,18 +292,33 @@ export const api = {
         nim: string
         nama: string
         aktif: boolean
-        memberships: Array<{ unitId: string; role: string }>
+        memberships: Array<{ unitId: string; role: Role }>
       }>
     >('/members')
     return rows.map((r) => ({
       nim: r.nim,
       nama: r.nama,
       aktif: r.aktif,
+      memberships: r.memberships,
       jabatan: r.memberships.map((m) => {
         if (m.role === 'DIVISI') {
           const unitName =
             units.find((u) => u.id === m.unitId)?.nama ?? m.unitId
           return `Divisi ${unitName}`
+        }
+        if (m.role === 'KETUA_WAKIL_CENDRAWAKU') {
+          return 'Ketua & Wakil Cendrawaku'
+        }
+        if (m.role === 'KADIV_CENDRAWAKU') {
+          const unitName =
+            units.find((u) => u.id === m.unitId)?.nama ?? m.unitId
+          return `Kadiv Cendrawaku · ${unitName}`
+        }
+        if (m.role === 'CENDRAWAKU') {
+          if (m.unitId === 'cendrawaku') return 'Inti Cendrawaku'
+          const unitName =
+            units.find((u) => u.id === m.unitId)?.nama ?? m.unitId
+          return `Cendrawaku · ${unitName}`
         }
         return roleLabel[m.role] ?? m.role
       }),

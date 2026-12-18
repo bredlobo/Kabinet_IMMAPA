@@ -16,6 +16,7 @@ import {
   Calendar,
   ChevronLeft,
   ChevronRight,
+  Coins,
   Globe,
   HeartHandshake,
   Home,
@@ -24,9 +25,11 @@ import {
   Mail,
   Megaphone,
   Menu,
+  Package,
   Palette,
   Settings,
   Sparkles,
+  Ticket,
   Users,
   X,
   type LucideIcon,
@@ -49,6 +52,10 @@ const UNIT_ICONS: Record<string, LucideIcon> = {
   bisnis: Briefcase,
   kominfo: Megaphone,
   cendrawaku: Sparkles,
+  'cendrawaku-logistik': Package,
+  'cendrawaku-acara': Ticket,
+  'cendrawaku-danus': Coins,
+  'cendrawaku-pr': Globe,
 }
 
 const MOBILE_NAV_ITEMS: Array<{ to: string; icon: LucideIcon; label: string }> = [

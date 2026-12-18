@@ -65,6 +65,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ) {
         return true
       }
+      if (
+        (membership.role === 'CENDRAWAKU' ||
+          membership.role === 'KETUA_WAKIL_CENDRAWAKU') &&
+        membership.unitId === 'cendrawaku' &&
+        (targetUnitId === 'cendrawaku' || targetUnitId.startsWith('cendrawaku-'))
+      ) {
+        return true
+      }
       return membership.unitId === targetUnitId
     })
   }
@@ -75,7 +83,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       (m) =>
         m.unitId === '*' ||
         m.unitId === unitId ||
-        (m.role === 'SEKRETARIS_INTI' && unitId !== 'bendahara'),
+        (m.role === 'SEKRETARIS_INTI' && unitId !== 'bendahara') ||
+        ((m.role === 'CENDRAWAKU' || m.role === 'KETUA_WAKIL_CENDRAWAKU') &&
+          m.unitId === 'cendrawaku' &&
+          (unitId === 'cendrawaku' || unitId.startsWith('cendrawaku-'))),
     )
   }
 

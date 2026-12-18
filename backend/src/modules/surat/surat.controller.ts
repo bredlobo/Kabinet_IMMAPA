@@ -54,7 +54,14 @@ export class SuratController {
     })
   }
 
-  @Roles(Role.KETUA_WAKIL, Role.SEKRETARIS_INTI, Role.DIVISI, Role.CENDRAWAKU)
+  @Roles(
+    Role.KETUA_WAKIL,
+    Role.SEKRETARIS_INTI,
+    Role.DIVISI,
+    Role.CENDRAWAKU,
+    Role.KETUA_WAKIL_CENDRAWAKU,
+    Role.KADIV_CENDRAWAKU,
+  )
   @Post()
   async create(@CurrentUser() user: JwtUser, @Body() body: CreateSuratDto) {
     assertUnitAccess(user, body.unitId)
@@ -151,7 +158,13 @@ export class SuratController {
     )
   }
 
-  @Roles(Role.KETUA_WAKIL, Role.DIVISI, Role.CENDRAWAKU)
+  @Roles(
+    Role.KETUA_WAKIL,
+    Role.DIVISI,
+    Role.CENDRAWAKU,
+    Role.KETUA_WAKIL_CENDRAWAKU,
+    Role.KADIV_CENDRAWAKU,
+  )
   @Patch(':id/replace-file')
   async replaceFile(
     @CurrentUser() user: JwtUser,

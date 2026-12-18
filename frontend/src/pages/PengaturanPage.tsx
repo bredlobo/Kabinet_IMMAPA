@@ -10,14 +10,32 @@ import { downloadMemberTemplate, readMembersXlsx } from '../utils/excel'
 
 const LOG_MODULES = ['Surat', 'MOM', 'Keuangan', 'Anggota', 'Kalender']
 const DIVISI_UNITS = units.filter((u) => u.type === 'DIVISI')
+const CENDRAWAKU_UNITS = units.filter((u) => u.type === 'EVENT')
+const CENDRAWAKU_SUBDIVISIONS = CENDRAWAKU_UNITS.filter(
+  (u) => u.id !== 'cendrawaku',
+)
 
 const ROLE_OPTIONS: Array<{ value: Role; label: string; defaultUnit: string }> =
   [
     { value: 'DIVISI', label: 'Anggota / Pengurus Divisi', defaultUnit: 'senbud' },
     { value: 'SEKRETARIS_INTI', label: 'Sekretaris Inti', defaultUnit: 'sekretaris' },
     { value: 'BENDAHARA_INTI', label: 'Bendahara Inti', defaultUnit: 'bendahara' },
-    { value: 'CENDRAWAKU', label: 'Panitia Cendrawaku', defaultUnit: 'cendrawaku' },
-    { value: 'KETUA_WAKIL', label: 'Ketua / Wakil Ketua', defaultUnit: '*' },
+    {
+      value: 'KETUA_WAKIL_CENDRAWAKU',
+      label: 'Ketua & Wakil Cendrawaku',
+      defaultUnit: 'cendrawaku',
+    },
+    {
+      value: 'KADIV_CENDRAWAKU',
+      label: 'Kepala Divisi Cendrawaku',
+      defaultUnit: 'cendrawaku-logistik',
+    },
+    {
+      value: 'CENDRAWAKU',
+      label: 'Panitia / Anggota Cendrawaku',
+      defaultUnit: 'cendrawaku-logistik',
+    },
+    { value: 'KETUA_WAKIL', label: 'Ketua / Wakil Ketua Kabinet', defaultUnit: '*' },
   ]
 
 function MasterItemList({
@@ -79,20 +97,87 @@ export function PengaturanPage() {
 
   const roles = user!.memberships.map((m) => m.role)
   const hasFullSettings = can('settings')
+  const isKetuaCendrawaku =
+    !hasFullSettings && roles.includes('KETUA_WAKIL_CENDRAWAKU')
+  const isKadivCendrawaku =
+    !hasFullSettings &&
+    !isKetuaCendrawaku &&
+    roles.includes('KADIV_CENDRAWAKU')
+  const kadivUnitId =
+    user!.memberships.find((m) => m.role === 'KADIV_CENDRAWAKU')?.unitId ||
+    'cendrawaku-logistik'
+  const canManageMembers =
+    hasFullSettings || isKetuaCendrawaku || isKadivCendrawaku
+
+  const availableRoleOptions = hasFullSettings
+    ? ROLE_OPTIONS
+    : isKetuaCendrawaku
+      ? ROLE_OPTIONS.filter((r) =>
+          [
+            'KADIV_CENDRAWAKU',
+            'CENDRAWAKU',
+            'KETUA_WAKIL_CENDRAWAKU',
+          ].includes(r.value),
+        )
+      : ROLE_OPTIONS.filter((r) => r.value === 'CENDRAWAKU')
+
+  const defaultNewRole: Role = hasFullSettings
+    ? 'DIVISI'
+    : isKetuaCendrawaku
+      ? 'CENDRAWAKU'
+      : 'CENDRAWAKU'
+  const defaultNewUnitId = hasFullSettings
+    ? 'senbud'
+    : isKadivCendrawaku
+      ? kadivUnitId
+      : 'cendrawaku-logistik'
 
   const tabs = [
-    ...(hasFullSettings ? ['Anggota'] : []),
+    ...(canManageMembers ? ['Anggota'] : []),
     ...(hasFullSettings || roles.includes('SEKRETARIS_INTI')
       ? ['Jenis Surat', 'Jenis Rapat']
       : []),
     ...(hasFullSettings ||
     roles.includes('BENDAHARA_INTI') ||
     roles.includes('DIVISI') ||
-    roles.includes('CENDRAWAKU')
+    roles.includes('CENDRAWAKU') ||
+    roles.includes('KETUA_WAKIL_CENDRAWAKU') ||
+    roles.includes('KADIV_CENDRAWAKU')
       ? ['Sumber Dana']
       : []),
     ...(hasFullSettings ? ['Periode', 'Riwayat Aktivitas'] : []),
   ]
+
+  const visibleMembers = store.members.filter((member) => {
+    if (hasFullSettings) return true
+    const mList = member.memberships || []
+    if (isKetuaCendrawaku) {
+      return mList.some(
+        (m) => m.unitId === 'cendrawaku' || m.unitId.startsWith('cendrawaku-'),
+      )
+    }
+    if (isKadivCendrawaku) {
+      return mList.some((m) => m.unitId === kadivUnitId)
+    }
+    return false
+  })
+
+  const canModifyMemberRow = (member: (typeof store.members)[number]) => {
+    if (hasFullSettings) return true
+    const mList = member.memberships || []
+    if (isKetuaCendrawaku) {
+      return mList.every(
+        (m) => m.unitId === 'cendrawaku' || m.unitId.startsWith('cendrawaku-'),
+      )
+    }
+    if (isKadivCendrawaku) {
+      return (
+        mList.length > 0 &&
+        mList.every((m) => m.role === 'CENDRAWAKU' && m.unitId === kadivUnitId)
+      )
+    }
+    return false
+  }
 
   const [activeTab, setActiveTab] = useState(tabs[0])
   const [tempPwInfo, setTempPwInfo] = useState<{
@@ -103,11 +188,16 @@ export function PengaturanPage() {
   const [closeStep, setCloseStep] = useState(0)
   const [logFilter, setLogFilter] = useState('')
   const [addMemberOpen, setAddMemberOpen] = useState(false)
-  const [newMember, setNewMember] = useState({
+  const [newMember, setNewMember] = useState<{
+    nim: string
+    nama: string
+    role: Role
+    unitId: string
+  }>({
     nim: '',
     nama: '',
-    role: 'DIVISI' as Role,
-    unitId: 'senbud',
+    role: defaultNewRole,
+    unitId: defaultNewUnitId,
   })
   const [memberError, setMemberError] = useState('')
   const [savingMember, setSavingMember] = useState(false)
@@ -138,25 +228,38 @@ export function PengaturanPage() {
               <button
                 className="btn"
                 disabled={readOnly}
-                onClick={() => setAddMemberOpen(true)}
+                onClick={() => {
+                  setNewMember({
+                    nim: '',
+                    nama: '',
+                    role: defaultNewRole,
+                    unitId: defaultNewUnitId,
+                  })
+                  setMemberError('')
+                  setAddMemberOpen(true)
+                }}
               >
                 Tambah Anggota
               </button>
-              <button
-                className="btn btn-ghost"
-                onClick={downloadMemberTemplate}
-              >
-                <Download size={18} />
-                Unduh Template
-              </button>
-              <button
-                className="btn btn-ghost"
-                disabled={readOnly}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <Upload size={18} />
-                Impor Excel
-              </button>
+              {hasFullSettings && (
+                <>
+                  <button
+                    className="btn btn-ghost"
+                    onClick={downloadMemberTemplate}
+                  >
+                    <Download size={18} />
+                    Unduh Template
+                  </button>
+                  <button
+                    className="btn btn-ghost"
+                    disabled={readOnly}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <Upload size={18} />
+                    Impor Excel
+                  </button>
+                </>
+              )}
               <input
                 ref={fileInputRef}
                 type="file"
@@ -170,7 +273,9 @@ export function PengaturanPage() {
             </div>
 
             <ul className="divide-y divide-white/10">
-              {store.members.map((member) => (
+              {visibleMembers.map((member) => {
+                const canModify = canModifyMemberRow(member)
+                return (
                 <li
                   key={member.nim}
                   className="py-3 flex flex-wrap gap-2 items-center"
@@ -195,39 +300,44 @@ export function PengaturanPage() {
                       </Badge>
                     </div>
                   </div>
-                  <button
-                    className="btn btn-ghost"
-                    disabled={readOnly}
-                    onClick={async () => {
-                      try {
-                        const pw = await store.resetPw(member.nim, user!.nama)
-                        setTempPwInfo({
-                          nama: member.nama,
-                          nim: member.nim,
-                          password: pw,
-                        })
-                      } catch (err) {
-                        notify(
-                          err instanceof Error
-                            ? err.message
-                            : 'Gagal mereset password',
-                          'error',
-                        )
-                      }
-                    }}
-                  >
-                    <KeyRound size={16} />
-                    Reset Password
-                  </button>
-                  <button
-                    className="btn btn-danger"
-                    disabled={readOnly}
-                    onClick={() => store.toggleMember(member.nim, user!.nama)}
-                  >
-                    {member.aktif ? 'Nonaktifkan' : 'Aktifkan'}
-                  </button>
+                  {canModify && (
+                    <>
+                      <button
+                        className="btn btn-ghost"
+                        disabled={readOnly}
+                        onClick={async () => {
+                          try {
+                            const pw = await store.resetPw(member.nim, user!.nama)
+                            setTempPwInfo({
+                              nama: member.nama,
+                              nim: member.nim,
+                              password: pw,
+                            })
+                          } catch (err) {
+                            notify(
+                              err instanceof Error
+                                ? err.message
+                                : 'Gagal mereset password',
+                              'error',
+                            )
+                          }
+                        }}
+                      >
+                        <KeyRound size={16} />
+                        Reset Password
+                      </button>
+                      <button
+                        className="btn btn-danger"
+                        disabled={readOnly}
+                        onClick={() => store.toggleMember(member.nim, user!.nama)}
+                      >
+                        {member.aktif ? 'Nonaktifkan' : 'Aktifkan'}
+                      </button>
+                    </>
+                  )}
                 </li>
-              ))}
+                )
+              })}
             </ul>
           </>
         )}
@@ -374,17 +484,22 @@ export function PengaturanPage() {
             <select
               className="input"
               value={newMember.role}
+              disabled={isKadivCendrawaku}
               onChange={(e) => {
                 const role = e.target.value as Role
-                const preset = ROLE_OPTIONS.find((r) => r.value === role)
+                const preset = availableRoleOptions.find(
+                  (r) => r.value === role,
+                )
                 setNewMember({
                   ...newMember,
                   role,
-                  unitId: preset?.defaultUnit || 'senbud',
+                  unitId: isKadivCendrawaku
+                    ? kadivUnitId
+                    : preset?.defaultUnit || 'senbud',
                 })
               }}
             >
-              {ROLE_OPTIONS.map((opt) => (
+              {availableRoleOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>
@@ -392,7 +507,7 @@ export function PengaturanPage() {
             </select>
           </Field>
 
-          {newMember.role === 'DIVISI' && (
+          {newMember.role === 'DIVISI' && hasFullSettings && (
             <Field label="Pilih Divisi">
               <select
                 className="input"
@@ -410,10 +525,51 @@ export function PengaturanPage() {
             </Field>
           )}
 
+          {newMember.role === 'KADIV_CENDRAWAKU' && (
+            <Field label="Pilih Divisi Cendrawaku">
+              <select
+                className="input"
+                value={newMember.unitId}
+                onChange={(e) =>
+                  setNewMember({ ...newMember, unitId: e.target.value })
+                }
+              >
+                {CENDRAWAKU_SUBDIVISIONS.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.nama}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+
+          {newMember.role === 'CENDRAWAKU' && (
+            <Field label="Pilih Divisi Cendrawaku">
+              <select
+                className="input"
+                value={isKadivCendrawaku ? kadivUnitId : newMember.unitId}
+                disabled={isKadivCendrawaku}
+                onChange={(e) =>
+                  setNewMember({ ...newMember, unitId: e.target.value })
+                }
+              >
+                {(isKadivCendrawaku
+                  ? CENDRAWAKU_SUBDIVISIONS.filter((u) => u.id === kadivUnitId)
+                  : CENDRAWAKU_UNITS
+                ).map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.id === 'cendrawaku'
+                      ? 'Inti Cendrawaku (Akses Semua Divisi Cendrawaku)'
+                      : u.nama}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+
           <p className="text-xs text-white/55 bg-white/[0.04] border border-white/10 rounded-xl p-3 mb-3">
-            Password sementara akan dibuat otomatis oleh sistem dan muncul
-            setelah disimpan. Anggota wajib mengganti password saat login
-            pertama.
+            Password awal sementara adalah <b className="num text-white">12345678</b>.
+            Anggota wajib mengganti password sendiri saat login pertama kali.
           </p>
 
           {memberError && (
@@ -438,11 +594,23 @@ export function PengaturanPage() {
               setMemberError('')
               setSavingMember(true)
               try {
+                const finalUnitId = isKadivCendrawaku
+                  ? kadivUnitId
+                  : newMember.unitId
                 const roleLabel =
                   newMember.role === 'DIVISI'
-                    ? `Divisi ${DIVISI_UNITS.find((u) => u.id === newMember.unitId)?.nama ?? newMember.unitId}`
-                    : (ROLE_OPTIONS.find((r) => r.value === newMember.role)
-                        ?.label ?? newMember.role)
+                    ? `Divisi ${DIVISI_UNITS.find((u) => u.id === finalUnitId)?.nama ?? finalUnitId}`
+                    : newMember.role === 'KETUA_WAKIL_CENDRAWAKU'
+                      ? 'Ketua & Wakil Cendrawaku'
+                      : newMember.role === 'KADIV_CENDRAWAKU'
+                        ? `Kadiv Cendrawaku · ${CENDRAWAKU_SUBDIVISIONS.find((u) => u.id === finalUnitId)?.nama ?? finalUnitId}`
+                        : newMember.role === 'CENDRAWAKU'
+                          ? finalUnitId === 'cendrawaku'
+                            ? 'Inti Cendrawaku'
+                            : `Cendrawaku · ${CENDRAWAKU_UNITS.find((u) => u.id === finalUnitId)?.nama ?? finalUnitId}`
+                          : (ROLE_OPTIONS.find(
+                              (r) => r.value === newMember.role,
+                            )?.label ?? newMember.role)
 
                 const { tempPassword } = await store.addMember(
                   {
@@ -451,7 +619,7 @@ export function PengaturanPage() {
                     jabatan: [roleLabel],
                     aktif: true,
                     role: newMember.role,
-                    unitId: newMember.unitId,
+                    unitId: finalUnitId,
                   },
                   user!.nama,
                 )
@@ -462,8 +630,8 @@ export function PengaturanPage() {
                 setNewMember({
                   nim: '',
                   nama: '',
-                  role: 'DIVISI',
-                  unitId: 'senbud',
+                  role: defaultNewRole,
+                  unitId: defaultNewUnitId,
                 })
                 setTempPwInfo({
                   nama: createdNama,

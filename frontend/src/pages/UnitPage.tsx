@@ -1,4 +1,4 @@
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { Eye, Sparkles } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { units } from '../data/mock'
@@ -19,6 +19,7 @@ export function UnitPage() {
   const isBendahara = unitId === 'bendahara'
   const isKominfo = unitId === 'kominfo'
   const isEvent = unit?.type === 'EVENT'
+  const eventUnits = units.filter((u) => u.type === 'EVENT')
   const editable = canEditUnit(unitId)
 
   return (
@@ -31,7 +32,7 @@ export function UnitPage() {
         <div>
           <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-widest text-maroon-300">
             {isEvent && <Sparkles size={13} />}
-            {unit?.type ?? 'UNIT'} · KABINET IMMAPA
+            {isEvent ? 'EVENT · CENDRAWAKU' : `${unit?.type ?? 'UNIT'} · KABINET IMMAPA`}
           </span>
           <h1 className="font-head text-2xl sm:text-3xl font-extrabold text-white mt-1">
             {unit?.nama ?? 'Unit'}
@@ -48,6 +49,28 @@ export function UnitPage() {
           {editable ? 'Workspace Aktif' : 'Mode Lihat Saja'}
         </span>
       </div>
+
+      {/* Navigasi cepat antar sub-divisi Cendrawaku */}
+      {isEvent && (
+        <div className="flex flex-wrap gap-2">
+          {eventUnits.map((ev) => {
+            const active = ev.id === unitId
+            return (
+              <Link
+                key={ev.id}
+                to={`/app/unit/${ev.id}`}
+                className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors border ${
+                  active
+                    ? 'bg-maroon-500/25 border-maroon-300/50 text-white'
+                    : 'bg-white/[0.04] border-white/10 text-white/65 hover:text-white hover:bg-white/[0.08]'
+                }`}
+              >
+                {ev.nama}
+              </Link>
+            )
+          })}
+        </div>
+      )}
 
       {/* No. Surat & No. MOM (satu urutan bersama untuk Kabinet, Inti, dan Cendrawaku) */}
       <NomorSuratBar />

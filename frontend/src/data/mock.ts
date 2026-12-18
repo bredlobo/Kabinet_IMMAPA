@@ -20,7 +20,11 @@ export const units: Unit[] = [
   { id: 'internal', nama: 'Internal', type: 'DIVISI' },
   { id: 'bisnis', nama: 'Bisnis & Kreatif', type: 'DIVISI' },
   { id: 'kominfo', nama: 'Kominfo', type: 'DIVISI' },
-  { id: 'cendrawaku', nama: 'Cendrawaku', type: 'EVENT' },
+  { id: 'cendrawaku', nama: 'Cendrawaku (Inti)', type: 'EVENT' },
+  { id: 'cendrawaku-logistik', nama: 'Logistik', type: 'EVENT' },
+  { id: 'cendrawaku-acara', nama: 'Acara', type: 'EVENT' },
+  { id: 'cendrawaku-danus', nama: 'Dana Usaha', type: 'EVENT' },
+  { id: 'cendrawaku-pr', nama: 'Public Relation', type: 'EVENT' },
 ]
 
 function createProker(
