@@ -4,6 +4,7 @@ import { AppShell } from './components/layout/AppShell'
 import { AuthProvider } from './context/AuthContext'
 import { StoreProvider } from './context/StoreContext'
 import { ToastProvider } from './context/ToastContext'
+import { ArsipSuratMomPage } from './pages/ArsipSuratMomPage'
 import { BerandaPage } from './pages/BerandaPage'
 import { KalenderPage } from './pages/KalenderPage'
 import { LoginPage } from './pages/LoginPage'
@@ -27,6 +28,7 @@ export default function App() {
                 <Route path="/app" element={<AppShell />}>
                   <Route index element={<BerandaPage />} />
                   <Route path="kalender" element={<KalenderPage />} />
+                  <Route path="arsip" element={<ArsipSuratMomPage />} />
                   <Route path="unit/:unitId" element={<UnitPage />} />
                   <Route path="mom/:momId" element={<MomDetailPage />} />
                   <Route path="pengaturan" element={<PengaturanPage />} />

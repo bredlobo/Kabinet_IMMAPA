@@ -211,6 +211,15 @@ export function AppShell() {
         >
           Kalender
         </SidebarLink>
+        <SidebarLink
+          to="/app/arsip"
+          icon={Archive}
+          collapsed={isCollapsed}
+          mobile={isMobile}
+          onNavigate={onNav}
+        >
+          Arsip Surat &amp; MOM
+        </SidebarLink>
       </div>
       <SidebarGroup
         type="INTI"

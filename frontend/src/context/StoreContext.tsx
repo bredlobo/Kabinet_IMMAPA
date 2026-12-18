@@ -122,9 +122,10 @@ function useStoreState() {
     ])
   }
 
-  const generateNomor = (kode: string, tanggal = new Date()): string => {
+  const generateNomor = (kode = '', tanggal = new Date()): string => {
     const seq = String(nomorSurat + 1).padStart(3, '0')
-    return `${seq}/${kode}/IMMAPA/${ROMAN_MONTHS[tanggal.getMonth()]}/${tanggal.getFullYear()}`
+    const middle = kode ? `${kode}/IMMAPA` : 'IMMAPA'
+    return `${seq}/${middle}/${ROMAN_MONTHS[tanggal.getMonth()]}/${tanggal.getFullYear()}`
   }
 
   const getItemSetter = (key: MasterItemKey) => {
@@ -219,7 +220,7 @@ function useStoreState() {
                 status,
                 nomor:
                   status === 'Selesai' && !item.nomor
-                    ? generateNomor('SRT')
+                    ? generateNomor()
                     : item.nomor,
               }
             : item,

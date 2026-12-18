@@ -90,13 +90,9 @@ export function UnitPage() {
             <NomorSuratBar />
             <SuratPanel unitId={unitId} />
             <MomPanel unitId={unitId} />
-            <JobdeskPanel unitId={unitId} />
           </>
         ) : isCendrawakuBendahara ? (
-          <>
-            <KeuanganPanel unitId={unitId} />
-            <JobdeskPanel unitId={unitId} />
-          </>
+          <KeuanganPanel unitId={unitId} />
         ) : (
           <>
             <JobdeskPanel unitId={unitId} />

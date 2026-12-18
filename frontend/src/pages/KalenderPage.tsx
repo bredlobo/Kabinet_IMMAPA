@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useStore } from '../context/StoreContext'
+import { HOLIDAYS_2027 } from '../data/holidays2027'
 import { units } from '../data/mock'
 import { RapatFormModal } from '../features/kalender/RapatFormModal'
 import { MomFormModal, type MomInitialData } from '../features/mom/MomFormModal'
@@ -10,7 +11,12 @@ import { api } from '../services/api'
 import type { Rapat } from '../types'
 import { formatDateKey } from '../utils/format'
 
-type CalendarEventType = 'Proker' | 'Rapat' | 'Tenggat'
+type CalendarEventType =
+  | 'Proker'
+  | 'Rapat'
+  | 'Tenggat'
+  | 'Libur Nasional'
+  | 'Cuti Bersama'
 
 interface CalendarEvent {
   date: string
@@ -24,6 +30,8 @@ const EVENT_BADGE_CLASS: Record<CalendarEventType, string> = {
   Proker: 'bg-navy-600/80 text-white border border-navy-400/40',
   Rapat: 'bg-white/10 text-navy-200 border border-white/20',
   Tenggat: 'bg-maroon-500/25 text-maroon-300 border border-maroon-300/40',
+  'Libur Nasional': 'bg-rose-500/25 text-rose-200 border border-rose-400/45',
+  'Cuti Bersama': 'bg-amber-500/20 text-amber-200 border border-amber-400/40',
 }
 
 const WEEKDAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
@@ -46,6 +54,16 @@ export function KalenderPage() {
   })
 
   const events: CalendarEvent[] = []
+
+  // Hari Libur Nasional & Cuti Bersama 2027 (SKB 3 Menteri)
+  HOLIDAYS_2027.forEach((h) => {
+    events.push({
+      date: h.date,
+      type: h.kind,
+      label: h.label,
+      unitId: '',
+    })
+  })
 
   prokers.forEach((proker) => {
     if (!proker.mulai) return
@@ -91,7 +109,7 @@ export function KalenderPage() {
   const filtered = events.filter(
     (ev) =>
       (!typeFilter || ev.type === typeFilter) &&
-      (!unitFilter || ev.unitId === unitFilter),
+      (!unitFilter || ev.unitId === '' || ev.unitId === unitFilter),
   )
 
   const firstDay = new Date(month.getFullYear(), month.getMonth(), 1)
@@ -213,6 +231,8 @@ export function KalenderPage() {
           <option>Proker</option>
           <option>Rapat</option>
           <option>Tenggat</option>
+          <option>Libur Nasional</option>
+          <option>Cuti Bersama</option>
         </select>
 
         <select
@@ -222,18 +242,25 @@ export function KalenderPage() {
           onChange={(e) => setUnitFilter(e.target.value)}
         >
           <option value="">Semua unit</option>
-          {units.map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.nama}
-            </option>
-          ))}
+          {units
+            .filter((u) => u.id !== 'cendrawaku')
+            .map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.nama}
+              </option>
+            ))}
         </select>
       </div>
 
       <div className="card">
         <div className="grid grid-cols-7 gap-1 text-center text-xs font-bold text-muted mb-1">
           {WEEKDAYS.map((day) => (
-            <span key={day}>{day}</span>
+            <span
+              key={day}
+              className={day === 'Min' ? 'text-rose-400' : undefined}
+            >
+              {day}
+            </span>
           ))}
         </div>
 
@@ -246,15 +273,36 @@ export function KalenderPage() {
           {days.map((day) => {
             const dateKey = formatDateKey(day)
             const dayEvents = filtered.filter((ev) => ev.date === dateKey)
+            const isSunday = day.getDay() === 0
+            const isNationalHoliday = dayEvents.some(
+              (ev) => ev.type === 'Libur Nasional',
+            )
+            const isCutiBersama = dayEvents.some(
+              (ev) => ev.type === 'Cuti Bersama',
+            )
 
             return (
               <div
                 key={dateKey}
-                className={`min-h-[56px] sm:min-h-[84px] rounded-xl p-1.5 bg-white/[0.03] border border-white/10 ${
+                className={`min-h-[56px] sm:min-h-[84px] rounded-xl p-1.5 border ${
+                  isNationalHoliday
+                    ? 'bg-rose-500/[0.08] border-rose-400/35'
+                    : isCutiBersama
+                      ? 'bg-amber-500/[0.06] border-amber-400/30'
+                      : 'bg-white/[0.03] border-white/10'
+                } ${
                   dateKey === today ? 'ring-2 ring-maroon-300 bg-white/[0.06]' : ''
                 }`}
               >
-                <span className="text-xs num font-semibold">
+                <span
+                  className={`text-xs num font-semibold ${
+                    isNationalHoliday || isSunday
+                      ? 'text-rose-400'
+                      : isCutiBersama
+                        ? 'text-amber-300'
+                        : ''
+                  }`}
+                >
                   {day.getDate()}
                 </span>
                 <div className="flex flex-wrap gap-0.5 sm:block">
@@ -262,6 +310,7 @@ export function KalenderPage() {
                     <button
                       key={i}
                       onClick={() => openMomFromRapat(ev.rapat)}
+                      title={ev.label}
                       className={`hidden sm:block w-full text-left truncate text-[11px] rounded px-1 mb-0.5 ${EVENT_BADGE_CLASS[ev.type]}`}
                     >
                       {ev.label}
@@ -275,7 +324,11 @@ export function KalenderPage() {
                           ? 'bg-navy-400'
                           : ev.type === 'Rapat'
                             ? 'bg-white/80'
-                            : 'bg-maroon-300'
+                            : ev.type === 'Libur Nasional'
+                              ? 'bg-rose-400'
+                              : ev.type === 'Cuti Bersama'
+                                ? 'bg-amber-300'
+                                : 'bg-maroon-300'
                       }`}
                     />
                   ))}
@@ -287,7 +340,7 @@ export function KalenderPage() {
       </div>
 
       <div className="card">
-        <h2 className="font-bold mb-2">Agenda bulan ini</h2>
+        <h2 className="font-bold mb-2">Agenda &amp; Hari Libur Bulan Ini</h2>
         <ul className="space-y-1 text-sm">
           {monthlyAgenda.map((ev, i) => (
             <li key={i} className="flex gap-2 items-center min-h-[36px]">

@@ -131,7 +131,7 @@ export class SuratController {
           })
           const now = new Date()
           const seq = String(period?.nomorSurat ?? 1).padStart(3, '0')
-          nomor = `${seq}/SRT/IMMAPA/${ROMAN[now.getMonth()]}/${now.getFullYear()}`
+          nomor = `${seq}/IMMAPA/${ROMAN[now.getMonth()]}/${now.getFullYear()}`
         }
 
         const updated = await tx.surat.update({

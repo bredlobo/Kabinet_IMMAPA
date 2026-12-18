@@ -144,7 +144,7 @@ export const suratSeed: Surat[] = [
     tujuan: 'Mitra',
     ket: '',
     status: 'Selesai',
-    nomor: '002/SRT/IMMAPA/V/2027',
+    nomor: '002/IMMAPA/V/2027',
     fileName: 'Undangan-Mangente-Final.pdf',
     by: 'Sekdiv Eksternal',
     tgl: '2027-05-10',
