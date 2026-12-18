@@ -1,7 +1,8 @@
-import { Link, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams } from 'react-router-dom'
 import { Eye, Sparkles } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { units } from '../data/mock'
+import { JobdeskPanel } from '../features/cendrawaku/JobdeskPanel'
 import { KeuanganPanel } from '../features/keuangan/KeuanganPanel'
 import { MomPanel } from '../features/mom/MomPanel'
 import { PosterPanel } from '../features/poster/PosterPanel'
@@ -13,13 +14,23 @@ import { UndanganPanel } from '../features/undangan/UndanganPanel'
 export function UnitPage() {
   const { unitId } = useParams()
   const { canEditUnit } = useAuth()
+
+  // Cendrawaku tidak memakai halaman "Inti"; langsung arahkan ke Sekretaris Cendrawaku
+  if (unitId === 'cendrawaku') {
+    return <Navigate to="/app/unit/cendrawaku-sekretaris" replace />
+  }
+
   const unit = units.find((item) => item.id === unitId)
 
   const isSekretaris = unitId === 'sekretaris'
   const isBendahara = unitId === 'bendahara'
   const isKominfo = unitId === 'kominfo'
+  const isCendrawakuSekretaris = unitId === 'cendrawaku-sekretaris'
+  const isCendrawakuBendahara = unitId === 'cendrawaku-bendahara'
   const isEvent = unit?.type === 'EVENT'
-  const eventUnits = units.filter((u) => u.type === 'EVENT')
+  const eventUnits = units.filter(
+    (u) => u.type === 'EVENT' && u.id !== 'cendrawaku',
+  )
   const editable = canEditUnit(unitId)
 
   return (
@@ -50,7 +61,7 @@ export function UnitPage() {
         </span>
       </div>
 
-      {/* Navigasi cepat antar sub-divisi Cendrawaku */}
+      {/* Navigasi cepat antar 4 divisi Cendrawaku */}
       {isEvent && (
         <div className="flex flex-wrap gap-2">
           {eventUnits.map((ev) => {
@@ -72,22 +83,46 @@ export function UnitPage() {
         </div>
       )}
 
-      {/* No. Surat & No. MOM (satu urutan bersama untuk Kabinet, Inti, dan Cendrawaku) */}
-      <NomorSuratBar />
+      {/* Modul khusus Cendrawaku */}
+      {isEvent && unitId ? (
+        isCendrawakuSekretaris ? (
+          <>
+            <NomorSuratBar />
+            <SuratPanel unitId={unitId} />
+            <MomPanel unitId={unitId} />
+            <JobdeskPanel unitId={unitId} />
+          </>
+        ) : isCendrawakuBendahara ? (
+          <>
+            <KeuanganPanel unitId={unitId} />
+            <JobdeskPanel unitId={unitId} />
+          </>
+        ) : (
+          <>
+            <JobdeskPanel unitId={unitId} />
+            <MomPanel unitId={unitId} />
+          </>
+        )
+      ) : (
+        <>
+          {/* No. Surat & No. MOM (satu urutan bersama untuk Kabinet & Inti) */}
+          <NomorSuratBar />
 
-      {!isSekretaris && !isBendahara && !isKominfo && (
-        <ProkerTable unitId={unitId} />
-      )}
-      {isSekretaris && <SuratPanel unitId={unitId} />}
-      {!isBendahara && <MomPanel unitId={unitId} />}
-      {unitId === 'eksternal' && <UndanganPanel />}
-      {unitId && unit?.type === 'DIVISI' && <PosterPanel unitId={unitId} />}
-      {isKominfo && <UndanganPanel isKominfoView />}
-      {unitId && !isSekretaris && !isKominfo && (
-        <KeuanganPanel unitId={unitId} />
-      )}
-      {unitId && !isSekretaris && !isBendahara && !isKominfo && (
-        <SuratPanel unitId={unitId} />
+          {!isSekretaris && !isBendahara && !isKominfo && (
+            <ProkerTable unitId={unitId} />
+          )}
+          {isSekretaris && <SuratPanel unitId={unitId} />}
+          {!isBendahara && <MomPanel unitId={unitId} />}
+          {unitId === 'eksternal' && <UndanganPanel />}
+          {unitId && unit?.type === 'DIVISI' && <PosterPanel unitId={unitId} />}
+          {isKominfo && <UndanganPanel isKominfoView />}
+          {unitId && !isSekretaris && !isKominfo && (
+            <KeuanganPanel unitId={unitId} />
+          )}
+          {unitId && !isSekretaris && !isBendahara && !isKominfo && (
+            <SuratPanel unitId={unitId} />
+          )}
+        </>
       )}
     </div>
   )

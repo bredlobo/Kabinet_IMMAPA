@@ -19,6 +19,8 @@ import {
 import { api, getToken, type RawMasterItem } from '../services/api'
 import type {
   ActivityLog,
+  CendrawakuJobdesk,
+  JobdeskStatus,
   MasterItem,
   MasterItemKey,
   Member,
@@ -44,6 +46,7 @@ function useStoreState() {
   const [trx, setTrx] = useState<Transaksi[]>(transaksiSeed)
   const [posters, setPosters] = useState<PosterRequest[]>([])
   const [undangans, setUndangans] = useState<UndanganEksternal[]>([])
+  const [jobdesks, setJobdesks] = useState<CendrawakuJobdesk[]>([])
   const [members, setMembers] = useState<Member[]>(membersSeed)
   const [jenisSurat, setJenisSurat] = useState<MasterItem[]>(jenisSuratSeed)
   const [jenisRapat, setJenisRapat] = useState<MasterItem[]>(jenisRapatSeed)
@@ -65,6 +68,7 @@ function useStoreState() {
       api.listKeuangan(period).catch(() => null),
       api.listPoster(period).catch(() => null),
       api.listUndangan(period).catch(() => null),
+      api.listJobdesk(period).catch(() => null),
       api.listMembers().catch(() => null),
       api.getCounters(period).catch(() => null),
       api.listMasterItems().catch(() => null),
@@ -77,6 +81,7 @@ function useStoreState() {
         trxRows,
         posterRows,
         undanganRows,
+        jobdeskRows,
         memberRows,
         counters,
         masters,
@@ -89,6 +94,7 @@ function useStoreState() {
         if (trxRows) setTrx(trxRows)
         if (posterRows) setPosters(posterRows)
         if (undanganRows) setUndangans(undanganRows)
+        if (jobdeskRows) setJobdesks(jobdeskRows)
         if (memberRows) setMembers(memberRows)
         if (counters) {
           setNomorSurat(counters.nomorSurat)
@@ -142,6 +148,7 @@ function useStoreState() {
     trx,
     posters,
     undangans,
+    jobdesks,
     members,
     jenisSurat,
     jenisRapat,
@@ -455,6 +462,36 @@ function useStoreState() {
         `Status publikasi IG undangan eksternal → ${nextVal ? 'Sudah Dipublikasi' : 'Belum Dipublikasi'}`,
         'Kominfo',
       )
+    },
+
+    addJobdesk: (
+      payload: Omit<CendrawakuJobdesk, 'id' | 'by'>,
+      by: string,
+    ) => {
+      const tempId = `jd${Date.now()}`
+      setJobdesks((prev) => [{ ...payload, id: tempId, by }, ...prev])
+      recordLog(by, `Tambah job desk "${payload.judul}"`, 'Cendrawaku')
+
+      api
+        .addJobdesk({ ...payload, periodId: period })
+        .then((saved) => {
+          setJobdesks((prev) => prev.map((x) => (x.id === tempId ? saved : x)))
+        })
+        .catch(() => {})
+    },
+
+    setJobdeskStatus: (id: string, status: JobdeskStatus, by: string) => {
+      setJobdesks((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, status } : item)),
+      )
+      recordLog(by, `Status job desk → ${status}`, 'Cendrawaku')
+      api.setJobdeskStatus(id, status).catch(() => {})
+    },
+
+    deleteJobdesk: (id: string, by: string) => {
+      setJobdesks((prev) => prev.filter((item) => item.id !== id))
+      recordLog(by, `Hapus job desk`, 'Cendrawaku')
+      api.deleteJobdesk(id).catch(() => {})
     },
 
     addMember: async (

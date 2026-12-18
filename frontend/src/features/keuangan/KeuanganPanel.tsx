@@ -50,11 +50,18 @@ export function KeuanganPanel({ unitId }: KeuanganPanelProps) {
     )
   }
 
+  const isKasUnit =
+    unitId === 'bendahara' || unitId === 'cendrawaku-bendahara'
+
   return (
     <div className="card">
       <div className="flex flex-wrap gap-2 mb-3">
         <h2 className="font-bold mr-auto">
-          {unitId === 'bendahara' ? 'Kas Kabinet' : 'Dana Proker'}
+          {unitId === 'bendahara'
+            ? 'Kas Kabinet'
+            : unitId === 'cendrawaku-bendahara'
+              ? 'Kas Acara Cendrawaku'
+              : 'Dana Proker'}
         </h2>
         {can('finance.add', unitId) && (
           <button className="btn" onClick={() => setFormOpen(true)}>
@@ -70,7 +77,7 @@ export function KeuanganPanel({ unitId }: KeuanganPanelProps) {
         )}
       </div>
 
-      {unitId === 'bendahara' ? (
+      {isKasUnit ? (
         <p className="text-3xl font-extrabold num">{formatRupiah(totalKas)}</p>
       ) : (
         <div className="overflow-x-auto">

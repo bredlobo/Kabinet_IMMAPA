@@ -44,6 +44,7 @@ model Period {
   transaksis     Transaksi[]
   posterRequests PosterRequest[]
   undangans      UndanganEksternal[]
+  jobdesks       CendrawakuJobdesk[]
   logs           ActivityLog[]
 }
 
@@ -58,6 +59,7 @@ model Unit {
   rapats     Rapat[]
   transaksis     Transaksi[]
   posterRequests PosterRequest[]
+  jobdesks       CendrawakuJobdesk[]
 }
 
 model User {
@@ -278,4 +280,23 @@ model UndanganEksternal {
   period Period @relation(fields: [periodId], references: [id])
 
   @@index([periodId, status])
+}
+
+model CendrawakuJobdesk {
+  id        String   @id @default(cuid())
+  periodId  String
+  unitId    String
+  judul     String
+  deskripsi String   @default("")
+  pj        String   @default("")
+  tenggat   String   @default("")
+  status    String   @default("Belum Dikerjakan")
+  by        String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  period Period @relation(fields: [periodId], references: [id])
+  unit   Unit   @relation(fields: [unitId], references: [id])
+
+  @@index([periodId, unitId])
 }

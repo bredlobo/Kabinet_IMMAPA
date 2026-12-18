@@ -1,6 +1,8 @@
 import { units } from '../data/mock'
 import type {
   ActivityLog,
+  CendrawakuJobdesk,
+  JobdeskStatus,
   MasterItem,
   Member,
   Mom,
@@ -450,6 +452,38 @@ export const api = {
     return request<UndanganEksternal>(`/undangan/${id}/status`, {
       method: 'PATCH',
       body: JSON.stringify({ status, catatan }),
+    })
+  },
+
+  // ===== JOB DESK CENDRAWAKU =====
+  listJobdesk(period: string): Promise<CendrawakuJobdesk[]> {
+    return request<CendrawakuJobdesk[]>(
+      `/jobdesk?period=${encodeURIComponent(period)}`,
+    )
+  },
+
+  addJobdesk(
+    payload: Omit<CendrawakuJobdesk, 'id' | 'by'> & { periodId?: string },
+  ): Promise<CendrawakuJobdesk> {
+    return request<CendrawakuJobdesk>('/jobdesk', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  setJobdeskStatus(
+    id: string,
+    status: JobdeskStatus,
+  ): Promise<CendrawakuJobdesk> {
+    return request<CendrawakuJobdesk>(`/jobdesk/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    })
+  },
+
+  deleteJobdesk(id: string): Promise<{ ok: boolean; id: string }> {
+    return request<{ ok: boolean; id: string }>(`/jobdesk/${id}`, {
+      method: 'DELETE',
     })
   },
 

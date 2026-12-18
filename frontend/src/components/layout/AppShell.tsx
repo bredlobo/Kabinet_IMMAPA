@@ -52,6 +52,8 @@ const UNIT_ICONS: Record<string, LucideIcon> = {
   bisnis: Briefcase,
   kominfo: Megaphone,
   cendrawaku: Sparkles,
+  'cendrawaku-sekretaris': Mail,
+  'cendrawaku-bendahara': Landmark,
   'cendrawaku-logistik': Package,
   'cendrawaku-acara': Ticket,
   'cendrawaku-danus': Coins,
@@ -133,7 +135,9 @@ function SidebarGroup({
   mobile?: boolean
   onNavigate?: () => void
 }) {
-  const groupUnits = units.filter((u) => u.type === type)
+  const groupUnits = units.filter(
+    (u) => u.type === type && u.id !== 'cendrawaku',
+  )
   return (
     <div className="mt-4">
       {!collapsed ? (

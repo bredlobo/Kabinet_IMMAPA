@@ -4,6 +4,7 @@ import { PrismaModule } from './database/prisma.module'
 import { ActivityLogModule } from './modules/activity-log/activity-log.module'
 import { AuthModule } from './modules/auth/auth.module'
 import { FilesModule } from './modules/files/files.module'
+import { JobdeskModule } from './modules/jobdesk/jobdesk.module'
 import { KeuanganModule } from './modules/keuangan/keuangan.module'
 import { MasterModule } from './modules/master/master.module'
 import { MembersModule } from './modules/members/members.module'
@@ -20,6 +21,7 @@ import { UndanganModule } from './modules/undangan/undangan.module'
     PrismaModule,
     AuthModule,
     FilesModule,
+    JobdeskModule,
     ProkerModule,
     SuratModule,
     UndanganModule,

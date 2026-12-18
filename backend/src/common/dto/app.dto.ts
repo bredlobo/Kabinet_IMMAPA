@@ -464,6 +464,41 @@ export class UpdateUndanganStatusDto {
   catatan?: string
 }
 
+export class CreateJobdeskDto {
+  @IsOptional()
+  @IsString()
+  periodId?: string
+
+  @IsString()
+  @IsNotEmpty()
+  unitId: string
+
+  @IsString()
+  @IsNotEmpty()
+  judul: string
+
+  @IsOptional()
+  @IsString()
+  deskripsi?: string
+
+  @IsOptional()
+  @IsString()
+  pj?: string
+
+  @IsOptional()
+  @IsString()
+  tenggat?: string
+
+  @IsOptional()
+  @IsIn(['Belum Dikerjakan', 'Sedang Dikerjakan', 'Selesai'])
+  status?: 'Belum Dikerjakan' | 'Sedang Dikerjakan' | 'Selesai'
+}
+
+export class UpdateJobdeskStatusDto {
+  @IsIn(['Belum Dikerjakan', 'Sedang Dikerjakan', 'Selesai'])
+  status: 'Belum Dikerjakan' | 'Sedang Dikerjakan' | 'Selesai'
+}
+
 export function parsePagination(pageRaw = '1', limitRaw = '50') {
   const page = Math.max(1, parseInt(pageRaw, 10) || 1)
   const limit = Math.min(100, Math.max(1, parseInt(limitRaw, 10) || 50))

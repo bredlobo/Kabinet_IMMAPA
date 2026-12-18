@@ -555,12 +555,10 @@ export function PengaturanPage() {
               >
                 {(isKadivCendrawaku
                   ? CENDRAWAKU_SUBDIVISIONS.filter((u) => u.id === kadivUnitId)
-                  : CENDRAWAKU_UNITS
+                  : CENDRAWAKU_SUBDIVISIONS
                 ).map((u) => (
                   <option key={u.id} value={u.id}>
-                    {u.id === 'cendrawaku'
-                      ? 'Inti Cendrawaku (Akses Semua Divisi Cendrawaku)'
-                      : u.nama}
+                    {u.nama}
                   </option>
                 ))}
               </select>

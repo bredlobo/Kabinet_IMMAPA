@@ -190,3 +190,19 @@ export interface UndanganEksternal {
   publikasiIg?: boolean
   by: string
 }
+
+export type JobdeskStatus =
+  | 'Belum Dikerjakan'
+  | 'Sedang Dikerjakan'
+  | 'Selesai'
+
+export interface CendrawakuJobdesk {
+  id: string
+  unitId: string
+  judul: string
+  deskripsi: string
+  pj: string
+  tenggat: string
+  status: JobdeskStatus
+  by: string
+}

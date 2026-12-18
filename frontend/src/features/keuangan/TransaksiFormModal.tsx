@@ -64,10 +64,13 @@ export function TransaksiFormModal({
           : form.sumber
         : ''
 
+    const isKasUnit =
+      unitId === 'bendahara' || unitId === 'cendrawaku-bendahara'
+
     store.addTrx(
       {
         unitId,
-        prokerId: form.prokerId,
+        prokerId: isKasUnit ? '' : form.prokerId,
         tipe: form.tipe,
         sumber: finalSumber,
         tgl: form.tgl,
@@ -93,7 +96,7 @@ export function TransaksiFormModal({
         </select>
       </Field>
 
-      {unitId !== 'bendahara' && (
+      {unitId !== 'bendahara' && unitId !== 'cendrawaku-bendahara' && (
         <Field label="Proker">
           <select
             className="input"
