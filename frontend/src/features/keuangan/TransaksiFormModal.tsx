@@ -21,8 +21,15 @@ export function TransaksiFormModal({
 
   const activeSumberList = store.sumber.filter((x) => x.aktif)
 
+  const isKasUnit =
+    unitId === 'bendahara' ||
+    unitId === 'cendrawaku-bendahara' ||
+    unitId === 'cendrawaku-danus'
+
   const [form, setForm] = useState({
-    tipe: 'Keluar' as 'Masuk' | 'Keluar',
+    tipe: (unitId === 'cendrawaku-danus' ? 'Masuk' : 'Keluar') as
+      | 'Masuk'
+      | 'Keluar',
     sumber: activeSumberList[0]?.nama || '__LAINNYA__',
     tgl: '',
     nominal: '',
@@ -64,9 +71,6 @@ export function TransaksiFormModal({
           : form.sumber
         : ''
 
-    const isKasUnit =
-      unitId === 'bendahara' || unitId === 'cendrawaku-bendahara'
-
     store.addTrx(
       {
         unitId,
@@ -96,7 +100,7 @@ export function TransaksiFormModal({
         </select>
       </Field>
 
-      {unitId !== 'bendahara' && unitId !== 'cendrawaku-bendahara' && (
+      {!isKasUnit && (
         <Field label="Proker">
           <select
             className="input"

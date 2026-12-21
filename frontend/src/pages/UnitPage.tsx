@@ -27,6 +27,7 @@ export function UnitPage() {
   const isKominfo = unitId === 'kominfo'
   const isCendrawakuSekretaris = unitId === 'cendrawaku-sekretaris'
   const isCendrawakuBendahara = unitId === 'cendrawaku-bendahara'
+  const isCendrawakuDanus = unitId === 'cendrawaku-danus'
   const isEvent = unit?.type === 'EVENT'
   const eventUnits = units.filter(
     (u) => u.type === 'EVENT' && u.id !== 'cendrawaku',
@@ -93,6 +94,12 @@ export function UnitPage() {
           </>
         ) : isCendrawakuBendahara ? (
           <KeuanganPanel unitId={unitId} />
+        ) : isCendrawakuDanus ? (
+          <>
+            <KeuanganPanel unitId={unitId} />
+            <JobdeskPanel unitId={unitId} />
+            <MomPanel unitId={unitId} />
+          </>
         ) : (
           <>
             <JobdeskPanel unitId={unitId} />

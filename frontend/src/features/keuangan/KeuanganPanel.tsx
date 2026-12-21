@@ -32,10 +32,13 @@ export function KeuanganPanel({ unitId }: KeuanganPanelProps) {
       .filter((t) => t.prokerId === prokerId && t.tipe === tipe)
       .reduce((acc, t) => acc + t.nominal, 0)
 
-  const totalKas = rows.reduce(
-    (acc, t) => acc + (t.tipe === 'Masuk' ? t.nominal : -t.nominal),
-    0,
-  )
+  const totalMasuk = rows
+    .filter((t) => t.tipe === 'Masuk')
+    .reduce((acc, t) => acc + t.nominal, 0)
+  const totalKeluar = rows
+    .filter((t) => t.tipe === 'Keluar')
+    .reduce((acc, t) => acc + t.nominal, 0)
+  const totalKas = totalMasuk - totalKeluar
 
   const handleExport = () => {
     exportXlsx(
@@ -51,7 +54,9 @@ export function KeuanganPanel({ unitId }: KeuanganPanelProps) {
   }
 
   const isKasUnit =
-    unitId === 'bendahara' || unitId === 'cendrawaku-bendahara'
+    unitId === 'bendahara' ||
+    unitId === 'cendrawaku-bendahara' ||
+    unitId === 'cendrawaku-danus'
 
   return (
     <div className="card">
@@ -61,12 +66,16 @@ export function KeuanganPanel({ unitId }: KeuanganPanelProps) {
             ? 'Kas Kabinet'
             : unitId === 'cendrawaku-bendahara'
               ? 'Kas Acara Cendrawaku'
-              : 'Dana Proker'}
+              : unitId === 'cendrawaku-danus'
+                ? 'Kas & Hasil Penjualan Dana Usaha'
+                : 'Dana Proker'}
         </h2>
         {can('finance.add', unitId) && (
           <button className="btn" onClick={() => setFormOpen(true)}>
             <Plus size={18} />
-            Catat Transaksi
+            {unitId === 'cendrawaku-danus'
+              ? 'Catat Pemasukan / Transaksi'
+              : 'Catat Transaksi'}
           </button>
         )}
         {can('export') && (
@@ -78,7 +87,38 @@ export function KeuanganPanel({ unitId }: KeuanganPanelProps) {
       </div>
 
       {isKasUnit ? (
-        <p className="text-3xl font-extrabold num">{formatRupiah(totalKas)}</p>
+        <div className="grid sm:grid-cols-3 gap-3 mb-2">
+          <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3.5">
+            <p className="text-[11px] font-mono uppercase tracking-wider text-white/50">
+              {unitId === 'cendrawaku-danus'
+                ? 'Total Dana Terkumpul (Bersih)'
+                : 'Saldo Kas'}
+            </p>
+            <p className="text-2xl font-extrabold num text-white mt-1">
+              {formatRupiah(totalKas)}
+            </p>
+          </div>
+          <div className="rounded-xl bg-emerald-500/[0.06] border border-emerald-400/25 p-3.5">
+            <p className="text-[11px] font-mono uppercase tracking-wider text-emerald-300/80">
+              {unitId === 'cendrawaku-danus'
+                ? 'Total Hasil Penjualan (Masuk)'
+                : 'Total Masuk'}
+            </p>
+            <p className="text-xl font-extrabold num text-emerald-300 mt-1">
+              {formatRupiah(totalMasuk)}
+            </p>
+          </div>
+          <div className="rounded-xl bg-maroon-500/[0.08] border border-maroon-300/25 p-3.5">
+            <p className="text-[11px] font-mono uppercase tracking-wider text-maroon-300/80">
+              {unitId === 'cendrawaku-danus'
+                ? 'Total Modal / Keluar'
+                : 'Total Keluar'}
+            </p>
+            <p className="text-xl font-extrabold num text-maroon-300 mt-1">
+              {formatRupiah(totalKeluar)}
+            </p>
+          </div>
+        </div>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">

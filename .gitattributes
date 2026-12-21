@@ -1,0 +1,21 @@
+# Normalisasi line ending otomatis ke LF agar konsisten lintas Windows/Linux/macOS
+* text=auto eol=lf
+
+# Script Linux wajib LF
+*.sh text eol=lf
+
+# Script Windows tetap CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# File biner tidak diubah
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.docx binary
+*.xlsx binary
+*.mp4 binary
+*.webm binary
