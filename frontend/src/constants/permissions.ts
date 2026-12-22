@@ -4,10 +4,11 @@ export const ROLE_LABELS: Record<Role, string> = {
   KETUA_WAKIL: 'Ketua & Wakil',
   SEKRETARIS_INTI: 'Sekretaris Inti',
   BENDAHARA_INTI: 'Bendahara Inti',
+  KADIV_KABINET: 'Kepala / Wakil Divisi Kabinet',
   DIVISI: 'Divisi',
   CENDRAWAKU: 'Panitia Cendrawaku',
   KETUA_WAKIL_CENDRAWAKU: 'Ketua & Wakil Cendrawaku',
-  KADIV_CENDRAWAKU: 'Kepala Divisi Cendrawaku',
+  KADIV_CENDRAWAKU: 'Kepala / Wakil Divisi Cendrawaku',
 }
 
 export const ROLE_PERMISSIONS: Record<Action, Role[]> = {
@@ -17,6 +18,7 @@ export const ROLE_PERMISSIONS: Record<Action, Role[]> = {
   'surat.submit': [
     'KETUA_WAKIL',
     'SEKRETARIS_INTI',
+    'KADIV_KABINET',
     'DIVISI',
     'CENDRAWAKU',
     'KETUA_WAKIL_CENDRAWAKU',
@@ -26,6 +28,7 @@ export const ROLE_PERMISSIONS: Record<Action, Role[]> = {
   'finance.add': [
     'KETUA_WAKIL',
     'BENDAHARA_INTI',
+    'KADIV_KABINET',
     'DIVISI',
     'CENDRAWAKU',
     'KETUA_WAKIL_CENDRAWAKU',
@@ -35,6 +38,7 @@ export const ROLE_PERMISSIONS: Record<Action, Role[]> = {
     'KETUA_WAKIL',
     'SEKRETARIS_INTI',
     'BENDAHARA_INTI',
+    'KADIV_KABINET',
     'DIVISI',
     'CENDRAWAKU',
     'KETUA_WAKIL_CENDRAWAKU',
@@ -46,6 +50,7 @@ export const ROLE_PERMISSIONS: Record<Action, Role[]> = {
     'KETUA_WAKIL',
     'SEKRETARIS_INTI',
     'BENDAHARA_INTI',
+    'KADIV_KABINET',
     'DIVISI',
     'CENDRAWAKU',
     'KETUA_WAKIL_CENDRAWAKU',

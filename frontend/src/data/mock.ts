@@ -65,58 +65,7 @@ export const prokerSeed: Proker[] = [
   createProker(14, 'Cendrawaku (Main Event)', 'cendrawaku', '2027-11-20', null, 'Dalam kampus'),
 ]
 
-export const users: User[] = [
-  {
-    nim: '1101000001',
-    nama: 'Ketua & Wakil (Demo)',
-    memberships: [{ unitId: '*', role: 'KETUA_WAKIL' }],
-  },
-  {
-    nim: '1101000002',
-    nama: 'Sekretaris Inti (Demo)',
-    memberships: [{ unitId: 'sekretaris', role: 'SEKRETARIS_INTI' }],
-  },
-  {
-    nim: '1101000003',
-    nama: 'Bendahara Inti (Demo)',
-    memberships: [{ unitId: 'bendahara', role: 'BENDAHARA_INTI' }],
-  },
-  {
-    nim: '1101000004',
-    nama: 'Divisi Seni Budaya (Demo)',
-    memberships: [{ unitId: 'senbud', role: 'DIVISI' }],
-  },
-  {
-    nim: '1101000005',
-    nama: 'Divisi Pengmas (Demo)',
-    memberships: [{ unitId: 'pengmas', role: 'DIVISI' }],
-  },
-  {
-    nim: '1101000006',
-    nama: 'Divisi Eksternal (Demo)',
-    memberships: [{ unitId: 'eksternal', role: 'DIVISI' }],
-  },
-  {
-    nim: '1101000007',
-    nama: 'Divisi Internal (Demo)',
-    memberships: [{ unitId: 'internal', role: 'DIVISI' }],
-  },
-  {
-    nim: '1101000008',
-    nama: 'Divisi Bisnis & Kreatif (Demo)',
-    memberships: [{ unitId: 'bisnis', role: 'DIVISI' }],
-  },
-  {
-    nim: '1101000009',
-    nama: 'Cendrawaku (Demo)',
-    memberships: [{ unitId: 'cendrawaku', role: 'CENDRAWAKU' }],
-  },
-  {
-    nim: '1101000010',
-    nama: 'Divisi Kominfo (Demo)',
-    memberships: [{ unitId: 'kominfo', role: 'DIVISI' }],
-  },
-]
+export const users: User[] = []
 
 export const periods: Period[] = [
   { id: '2027', label: 'Periode 2027 (Aktif)', active: true },

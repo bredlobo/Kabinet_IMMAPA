@@ -1,5 +1,6 @@
 import {
   Body,
+  ConflictException,
   Controller,
   ForbiddenException,
   Get,
@@ -48,19 +49,30 @@ function assertCanManageTarget(
     )
   }
 
-  const kadivUnits = actor.memberships
+  const kadivCendrawakuUnits = actor.memberships
     .filter((m) => m.role === Role.KADIV_CENDRAWAKU)
     .map((m) => m.unitId)
   if (
-    kadivUnits.length > 0 &&
+    kadivCendrawakuUnits.length > 0 &&
     targetRole === Role.CENDRAWAKU &&
-    kadivUnits.includes(targetUnitId)
+    kadivCendrawakuUnits.includes(targetUnitId)
+  ) {
+    return
+  }
+
+  const kadivKabinetUnits = actor.memberships
+    .filter((m) => m.role === Role.KADIV_KABINET)
+    .map((m) => m.unitId)
+  if (
+    kadivKabinetUnits.length > 0 &&
+    targetRole === Role.DIVISI &&
+    kadivKabinetUnits.includes(targetUnitId)
   ) {
     return
   }
 
   throw new ForbiddenException(
-    'Anda hanya dapat mengelola anggota di divisi Cendrawaku Anda sendiri',
+    'Anda hanya dapat mengelola anggota di divisi Anda sendiri',
   )
 }
 
@@ -93,6 +105,7 @@ export class MembersController {
 
   @Roles(
     Role.KETUA_WAKIL,
+    Role.KADIV_KABINET,
     Role.KETUA_WAKIL_CENDRAWAKU,
     Role.KADIV_CENDRAWAKU,
   )
@@ -102,12 +115,18 @@ export class MembersController {
     const targetUnitId = body.unitId || 'internal'
     assertCanManageTarget(actor, targetRole, targetUnitId)
 
+    const nim = body.nim.trim()
+    const existing = await this.prisma.user.findUnique({ where: { nim } })
+    if (existing) {
+      throw new ConflictException(`NIM ${nim} sudah terdaftar di sistem`)
+    }
+
     const tempPassword = '12345678'
     const passwordHash = await bcrypt.hash(tempPassword, BCRYPT_COST)
 
     const user = await this.prisma.user.create({
       data: {
-        nim: body.nim.trim(),
+        nim,
         nama: body.nama.trim(),
         passwordHash,
         mustChangePassword: true,
@@ -142,6 +161,7 @@ export class MembersController {
 
   @Roles(
     Role.KETUA_WAKIL,
+    Role.KADIV_KABINET,
     Role.KETUA_WAKIL_CENDRAWAKU,
     Role.KADIV_CENDRAWAKU,
   )
@@ -173,6 +193,7 @@ export class MembersController {
 
   @Roles(
     Role.KETUA_WAKIL,
+    Role.KADIV_KABINET,
     Role.KETUA_WAKIL_CENDRAWAKU,
     Role.KADIV_CENDRAWAKU,
   )

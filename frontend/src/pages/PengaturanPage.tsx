@@ -17,6 +17,11 @@ const CENDRAWAKU_SUBDIVISIONS = CENDRAWAKU_UNITS.filter(
 
 const ROLE_OPTIONS: Array<{ value: Role; label: string; defaultUnit: string }> =
   [
+    {
+      value: 'KADIV_KABINET',
+      label: 'Kepala / Wakil Divisi Kabinet',
+      defaultUnit: 'senbud',
+    },
     { value: 'DIVISI', label: 'Anggota / Pengurus Divisi', defaultUnit: 'senbud' },
     { value: 'SEKRETARIS_INTI', label: 'Sekretaris Inti', defaultUnit: 'sekretaris' },
     { value: 'BENDAHARA_INTI', label: 'Bendahara Inti', defaultUnit: 'bendahara' },
@@ -27,7 +32,7 @@ const ROLE_OPTIONS: Array<{ value: Role; label: string; defaultUnit: string }> =
     },
     {
       value: 'KADIV_CENDRAWAKU',
-      label: 'Kepala Divisi Cendrawaku',
+      label: 'Kepala / Wakil Divisi Cendrawaku',
       defaultUnit: 'cendrawaku-logistik',
     },
     {
@@ -103,11 +108,22 @@ export function PengaturanPage() {
     !hasFullSettings &&
     !isKetuaCendrawaku &&
     roles.includes('KADIV_CENDRAWAKU')
-  const kadivUnitId =
+  const isKadivKabinet =
+    !hasFullSettings &&
+    !isKetuaCendrawaku &&
+    !isKadivCendrawaku &&
+    roles.includes('KADIV_KABINET')
+  const kadivCendrawakuUnitId =
     user!.memberships.find((m) => m.role === 'KADIV_CENDRAWAKU')?.unitId ||
     'cendrawaku-logistik'
+  const kadivKabinetUnitId =
+    user!.memberships.find((m) => m.role === 'KADIV_KABINET')?.unitId ||
+    'senbud'
   const canManageMembers =
-    hasFullSettings || isKetuaCendrawaku || isKadivCendrawaku
+    hasFullSettings ||
+    isKetuaCendrawaku ||
+    isKadivCendrawaku ||
+    isKadivKabinet
 
   const availableRoleOptions = hasFullSettings
     ? ROLE_OPTIONS
@@ -119,18 +135,22 @@ export function PengaturanPage() {
             'KETUA_WAKIL_CENDRAWAKU',
           ].includes(r.value),
         )
-      : ROLE_OPTIONS.filter((r) => r.value === 'CENDRAWAKU')
+      : isKadivKabinet
+        ? ROLE_OPTIONS.filter((r) => r.value === 'DIVISI')
+        : ROLE_OPTIONS.filter((r) => r.value === 'CENDRAWAKU')
 
   const defaultNewRole: Role = hasFullSettings
     ? 'DIVISI'
-    : isKetuaCendrawaku
-      ? 'CENDRAWAKU'
+    : isKadivKabinet
+      ? 'DIVISI'
       : 'CENDRAWAKU'
   const defaultNewUnitId = hasFullSettings
     ? 'senbud'
-    : isKadivCendrawaku
-      ? kadivUnitId
-      : 'cendrawaku-logistik'
+    : isKadivKabinet
+      ? kadivKabinetUnitId
+      : isKadivCendrawaku
+        ? kadivCendrawakuUnitId
+        : 'cendrawaku-logistik'
 
   const tabs = [
     ...(canManageMembers ? ['Anggota'] : []),
@@ -139,6 +159,7 @@ export function PengaturanPage() {
       : []),
     ...(hasFullSettings ||
     roles.includes('BENDAHARA_INTI') ||
+    roles.includes('KADIV_KABINET') ||
     roles.includes('DIVISI') ||
     roles.includes('CENDRAWAKU') ||
     roles.includes('KETUA_WAKIL_CENDRAWAKU') ||
@@ -157,7 +178,10 @@ export function PengaturanPage() {
       )
     }
     if (isKadivCendrawaku) {
-      return mList.some((m) => m.unitId === kadivUnitId)
+      return mList.some((m) => m.unitId === kadivCendrawakuUnitId)
+    }
+    if (isKadivKabinet) {
+      return mList.some((m) => m.unitId === kadivKabinetUnitId)
     }
     return false
   })
@@ -173,7 +197,17 @@ export function PengaturanPage() {
     if (isKadivCendrawaku) {
       return (
         mList.length > 0 &&
-        mList.every((m) => m.role === 'CENDRAWAKU' && m.unitId === kadivUnitId)
+        mList.every(
+          (m) => m.role === 'CENDRAWAKU' && m.unitId === kadivCendrawakuUnitId,
+        )
+      )
+    }
+    if (isKadivKabinet) {
+      return (
+        mList.length > 0 &&
+        mList.every(
+          (m) => m.role === 'DIVISI' && m.unitId === kadivKabinetUnitId,
+        )
       )
     }
     return false
@@ -455,17 +489,17 @@ export function PengaturanPage() {
             setMemberError('')
           }}
         >
-          <Field label="NIM (10 digit angka)">
+          <Field label="NIM">
             <input
               className="input num"
               inputMode="numeric"
-              maxLength={10}
-              placeholder="Contoh: 1101000011"
+              maxLength={15}
+              placeholder="Contoh: 104022500268"
               value={newMember.nim}
               onChange={(e) =>
                 setNewMember({
                   ...newMember,
-                  nim: e.target.value.replace(/\D/g, '').slice(0, 10),
+                  nim: e.target.value.replace(/\D/g, '').slice(0, 15),
                 })
               }
             />
@@ -484,7 +518,7 @@ export function PengaturanPage() {
             <select
               className="input"
               value={newMember.role}
-              disabled={isKadivCendrawaku}
+              disabled={isKadivCendrawaku || isKadivKabinet}
               onChange={(e) => {
                 const role = e.target.value as Role
                 const preset = availableRoleOptions.find(
@@ -494,8 +528,10 @@ export function PengaturanPage() {
                   ...newMember,
                   role,
                   unitId: isKadivCendrawaku
-                    ? kadivUnitId
-                    : preset?.defaultUnit || 'senbud',
+                    ? kadivCendrawakuUnitId
+                    : isKadivKabinet
+                      ? kadivKabinetUnitId
+                      : preset?.defaultUnit || 'senbud',
                 })
               }}
             >
@@ -507,23 +543,29 @@ export function PengaturanPage() {
             </select>
           </Field>
 
-          {newMember.role === 'DIVISI' && hasFullSettings && (
-            <Field label="Pilih Divisi">
-              <select
-                className="input"
-                value={newMember.unitId}
-                onChange={(e) =>
-                  setNewMember({ ...newMember, unitId: e.target.value })
-                }
-              >
-                {DIVISI_UNITS.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.nama}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          )}
+          {(newMember.role === 'DIVISI' ||
+            newMember.role === 'KADIV_KABINET') &&
+            (hasFullSettings || isKadivKabinet) && (
+              <Field label="Pilih Divisi">
+                <select
+                  className="input"
+                  value={isKadivKabinet ? kadivKabinetUnitId : newMember.unitId}
+                  disabled={isKadivKabinet}
+                  onChange={(e) =>
+                    setNewMember({ ...newMember, unitId: e.target.value })
+                  }
+                >
+                  {(isKadivKabinet
+                    ? DIVISI_UNITS.filter((u) => u.id === kadivKabinetUnitId)
+                    : DIVISI_UNITS
+                  ).map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.nama}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
 
           {newMember.role === 'KADIV_CENDRAWAKU' && (
             <Field label="Pilih Divisi Cendrawaku">
@@ -547,14 +589,18 @@ export function PengaturanPage() {
             <Field label="Pilih Divisi Cendrawaku">
               <select
                 className="input"
-                value={isKadivCendrawaku ? kadivUnitId : newMember.unitId}
+                value={
+                  isKadivCendrawaku ? kadivCendrawakuUnitId : newMember.unitId
+                }
                 disabled={isKadivCendrawaku}
                 onChange={(e) =>
                   setNewMember({ ...newMember, unitId: e.target.value })
                 }
               >
                 {(isKadivCendrawaku
-                  ? CENDRAWAKU_SUBDIVISIONS.filter((u) => u.id === kadivUnitId)
+                  ? CENDRAWAKU_SUBDIVISIONS.filter(
+                      (u) => u.id === kadivCendrawakuUnitId,
+                    )
                   : CENDRAWAKU_SUBDIVISIONS
                 ).map((u) => (
                   <option key={u.id} value={u.id}>
@@ -580,8 +626,8 @@ export function PengaturanPage() {
             disabled={savingMember}
             className="btn-crimson w-full"
             onClick={async () => {
-              if (!/^\d{10}$/.test(newMember.nim)) {
-                setMemberError('NIM harus tepat 10 digit angka')
+              if (!/^\d{8,15}$/.test(newMember.nim)) {
+                setMemberError('NIM harus berupa 8–15 digit angka')
                 return
               }
               if (!newMember.nama.trim()) {
@@ -593,15 +639,19 @@ export function PengaturanPage() {
               setSavingMember(true)
               try {
                 const finalUnitId = isKadivCendrawaku
-                  ? kadivUnitId
-                  : newMember.unitId
+                  ? kadivCendrawakuUnitId
+                  : isKadivKabinet
+                    ? kadivKabinetUnitId
+                    : newMember.unitId
                 const roleLabel =
-                  newMember.role === 'DIVISI'
-                    ? `Divisi ${DIVISI_UNITS.find((u) => u.id === finalUnitId)?.nama ?? finalUnitId}`
+                  newMember.role === 'KADIV_KABINET'
+                    ? `Kepala/Wakil Divisi · ${DIVISI_UNITS.find((u) => u.id === finalUnitId)?.nama ?? finalUnitId}`
+                    : newMember.role === 'DIVISI'
+                      ? `Divisi ${DIVISI_UNITS.find((u) => u.id === finalUnitId)?.nama ?? finalUnitId}`
                     : newMember.role === 'KETUA_WAKIL_CENDRAWAKU'
                       ? 'Ketua & Wakil Cendrawaku'
                       : newMember.role === 'KADIV_CENDRAWAKU'
-                        ? `Kadiv Cendrawaku · ${CENDRAWAKU_SUBDIVISIONS.find((u) => u.id === finalUnitId)?.nama ?? finalUnitId}`
+                        ? `Kepala/Wakil Divisi Cendrawaku · ${CENDRAWAKU_SUBDIVISIONS.find((u) => u.id === finalUnitId)?.nama ?? finalUnitId}`
                         : newMember.role === 'CENDRAWAKU'
                           ? finalUnitId === 'cendrawaku'
                             ? 'Inti Cendrawaku'

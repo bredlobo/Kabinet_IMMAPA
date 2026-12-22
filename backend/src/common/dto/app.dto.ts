@@ -20,7 +20,7 @@ import { SAFE_FILE_URL_REGEX } from '../utils/security.utils'
 
 export class LoginDto {
   @IsString()
-  @Matches(/^\d{10}$/, { message: 'NIM harus 10 digit angka' })
+  @Matches(/^\d{8,15}$/, { message: 'NIM harus berupa 8–15 digit angka' })
   nim: string
 
   @IsString()
@@ -304,7 +304,7 @@ export class CreateTransaksiDto {
 
 export class CreateMemberDto {
   @IsString()
-  @Matches(/^\d{10}$/, { message: 'NIM harus 10 digit angka' })
+  @Matches(/^\d{8,15}$/, { message: 'NIM harus berupa 8–15 digit angka' })
   nim: string
 
   @IsString()

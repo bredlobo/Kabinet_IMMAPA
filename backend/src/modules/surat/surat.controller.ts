@@ -57,6 +57,7 @@ export class SuratController {
   @Roles(
     Role.KETUA_WAKIL,
     Role.SEKRETARIS_INTI,
+    Role.KADIV_KABINET,
     Role.DIVISI,
     Role.CENDRAWAKU,
     Role.KETUA_WAKIL_CENDRAWAKU,
@@ -160,6 +161,7 @@ export class SuratController {
 
   @Roles(
     Role.KETUA_WAKIL,
+    Role.KADIV_KABINET,
     Role.DIVISI,
     Role.CENDRAWAKU,
     Role.KETUA_WAKIL_CENDRAWAKU,

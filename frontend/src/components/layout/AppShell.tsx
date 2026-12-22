@@ -34,7 +34,8 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
-import { useAuth, users } from '../../context/AuthContext'
+import { ROLE_LABELS } from '../../constants/permissions'
+import { useAuth } from '../../context/AuthContext'
 import { useStore } from '../../context/StoreContext'
 import { useToast } from '../../context/ToastContext'
 import { periods, units } from '../../data/mock'
@@ -382,27 +383,44 @@ export function AppShell() {
             ))}
           </select>
 
-          <select
-            aria-label="Dev Role Switcher"
-            value={user.nim}
-            onChange={(e) => {
-              const selected = users.find((u) => u.nim === e.target.value)
-              if (selected) {
-                setUser(selected)
-                notify(`Role aktif: ${selected.nama}`, 'info')
-              }
-            }}
-            className="input !w-auto !min-h-[40px] text-xs sm:text-sm max-w-[185px] sm:max-w-[230px]"
-          >
-            {users.map((item) => (
-              <option key={item.nim} value={item.nim}>
-                [DEV] {item.nama}
-              </option>
-            ))}
-          </select>
-
-          <div className="ml-auto flex items-center gap-1.5 relative">
+          <div className="ml-auto flex items-center gap-1.5 sm:gap-2 relative">
             <SearchModal />
+
+            {/* Identitas Akun Aktif */}
+            <div
+              title={`${user.nama} (${user.nim})`}
+              className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-white/15 bg-white/[0.04] max-w-[180px] sm:max-w-[260px]"
+            >
+              <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-navy-500 to-maroon-500 text-white text-xs font-extrabold grid place-items-center shrink-0">
+                {user.nama.trim().charAt(0).toUpperCase()}
+              </span>
+              <div className="min-w-0 leading-tight">
+                <p className="text-xs font-bold text-white truncate">
+                  {user.nama}
+                </p>
+                <p className="text-[10px] text-white/55 truncate">
+                  {(() => {
+                    const m = user.memberships[0]
+                    if (!m) return user.nim
+                    if (m.role === 'KADIV_KABINET' || m.role === 'DIVISI') {
+                      const uName =
+                        units.find((u) => u.id === m.unitId)?.nama ?? m.unitId
+                      return m.role === 'KADIV_KABINET'
+                        ? `Kadiv ${uName}`
+                        : `Divisi ${uName}`
+                    }
+                    if (m.role === 'KADIV_CENDRAWAKU' || m.role === 'CENDRAWAKU') {
+                      const uName =
+                        units.find((u) => u.id === m.unitId)?.nama ?? m.unitId
+                      return m.role === 'KADIV_CENDRAWAKU'
+                        ? `Kadiv ${uName}`
+                        : uName
+                    }
+                    return ROLE_LABELS[m.role] ?? m.role
+                  })()}
+                </p>
+              </div>
+            </div>
 
             <motion.button
               whileTap={{ scale: 0.96 }}

@@ -286,7 +286,8 @@ export const api = {
       BENDAHARA_INTI: 'Bendahara Inti',
       CENDRAWAKU: 'Panitia Cendrawaku',
       KETUA_WAKIL_CENDRAWAKU: 'Ketua & Wakil Cendrawaku',
-      KADIV_CENDRAWAKU: 'Kadiv Cendrawaku',
+      KADIV_CENDRAWAKU: 'Kepala / Wakil Divisi Cendrawaku',
+      KADIV_KABINET: 'Kepala / Wakil Divisi Kabinet',
       DIVISI: 'Divisi',
     }
     const rows = await request<
@@ -303,6 +304,11 @@ export const api = {
       aktif: r.aktif,
       memberships: r.memberships,
       jabatan: r.memberships.map((m) => {
+        if (m.role === 'KADIV_KABINET') {
+          const unitName =
+            units.find((u) => u.id === m.unitId)?.nama ?? m.unitId
+          return `Kepala/Wakil Divisi · ${unitName}`
+        }
         if (m.role === 'DIVISI') {
           const unitName =
             units.find((u) => u.id === m.unitId)?.nama ?? m.unitId
@@ -314,7 +320,7 @@ export const api = {
         if (m.role === 'KADIV_CENDRAWAKU') {
           const unitName =
             units.find((u) => u.id === m.unitId)?.nama ?? m.unitId
-          return `Kadiv Cendrawaku · ${unitName}`
+          return `Kepala/Wakil Divisi Cendrawaku · ${unitName}`
         }
         if (m.role === 'CENDRAWAKU') {
           if (m.unitId === 'cendrawaku') return 'Inti Cendrawaku'

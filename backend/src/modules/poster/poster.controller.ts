@@ -53,7 +53,7 @@ export class PosterController {
   }
 
   // Semua divisi selain Cendrawaku dapat membuat request desain -> masuk ke Kominfo
-  @Roles(Role.KETUA_WAKIL, Role.SEKRETARIS_INTI, Role.DIVISI)
+  @Roles(Role.KETUA_WAKIL, Role.SEKRETARIS_INTI, Role.KADIV_KABINET, Role.DIVISI)
   @Post()
   async create(
     @CurrentUser() user: JwtUser,
@@ -117,7 +117,7 @@ export class PosterController {
   }
 
   // Hanya Kominfo (DIVISI unitId=kominfo) dan Ketua & Wakil yang bisa ubah status request desain
-  @Roles(Role.KETUA_WAKIL, Role.DIVISI)
+  @Roles(Role.KETUA_WAKIL, Role.KADIV_KABINET, Role.DIVISI)
   @Patch(':id/status')
   async updateStatus(
     @CurrentUser() user: JwtUser,

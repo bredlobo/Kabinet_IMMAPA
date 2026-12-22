@@ -58,35 +58,53 @@ async function main() {
     })
   }
 
-  // 3. Demo Users (5 Core Roles) — bcrypt cost 12
-  const passwordHash = await bcrypt.hash('immapa123', 12)
-  const demoUsers: Array<{
+  // 3. Hapus seluruh akun demo lama (1101000001 - 1101000013)
+  const demoNims = Array.from({ length: 13 }, (_, i) =>
+    `11010000${String(i + 1).padStart(2, '0')}`,
+  )
+  const oldDemoUsers = await prisma.user.findMany({
+    where: { nim: { in: demoNims } },
+    select: { id: true },
+  })
+  if (oldDemoUsers.length > 0) {
+    const ids = oldDemoUsers.map((u) => u.id)
+    await prisma.membership.deleteMany({ where: { userId: { in: ids } } })
+    await prisma.user.deleteMany({ where: { id: { in: ids } } })
+  }
+
+  // 4. 13 Pengurus Resmi Kabinet IMMAPA 2027 (termasuk Ketua Umum & Wakil Ketua Umum)
+  // Password awal semua akun: 12345678 (wajib ganti password saat login pertama)
+  const passwordHash = await bcrypt.hash('12345678', 12)
+  const officialUsers: Array<{
     nim: string
     nama: string
     unitId: string
     role: Role
   }> = [
-    { nim: '1101000001', nama: 'Ketua & Wakil (Demo)', unitId: '*', role: Role.KETUA_WAKIL },
-    { nim: '1101000002', nama: 'Sekretaris Inti (Demo)', unitId: 'sekretaris', role: Role.SEKRETARIS_INTI },
-    { nim: '1101000003', nama: 'Bendahara Inti (Demo)', unitId: 'bendahara', role: Role.BENDAHARA_INTI },
-    { nim: '1101000004', nama: 'Divisi Seni Budaya (Demo)', unitId: 'senbud', role: Role.DIVISI },
-    { nim: '1101000005', nama: 'Divisi Pengmas (Demo)', unitId: 'pengmas', role: Role.DIVISI },
-    { nim: '1101000006', nama: 'Divisi Eksternal (Demo)', unitId: 'eksternal', role: Role.DIVISI },
-    { nim: '1101000007', nama: 'Divisi Internal (Demo)', unitId: 'internal', role: Role.DIVISI },
-    { nim: '1101000008', nama: 'Divisi Bisnis & Kreatif (Demo)', unitId: 'bisnis', role: Role.DIVISI },
-    { nim: '1101000009', nama: 'Cendrawaku (Demo)', unitId: 'cendrawaku', role: Role.CENDRAWAKU },
-    { nim: '1101000010', nama: 'Divisi Kominfo (Demo)', unitId: 'kominfo', role: Role.DIVISI },
+    { nim: '103012400399', nama: 'Bred Jonatan Lobo', unitId: '*', role: Role.KETUA_WAKIL },
+    { nim: '103012400174', nama: 'Junior Mourits Hotty', unitId: '*', role: Role.KETUA_WAKIL },
+    { nim: '104022500268', nama: 'Florence Ivana Marceline Hitipeuw', unitId: 'pengmas', role: Role.KADIV_KABINET },
+    { nim: '102032500112', nama: 'Petrus Kanisius Sarkol', unitId: 'internal', role: Role.KADIV_KABINET },
+    { nim: '104022500167', nama: 'Salvania Callixta Anselma Moi', unitId: 'eksternal', role: Role.KADIV_KABINET },
+    { nim: '103032500087', nama: 'Joachima Vedruna Monica Bunga Botha', unitId: 'kominfo', role: Role.KADIV_KABINET },
+    { nim: '102022500215', nama: 'Syarinah Aina Purnamasari', unitId: 'bisnis', role: Role.KADIV_KABINET },
+    { nim: '106012500069', nama: 'Venantia Gratia Tiararisni', unitId: 'senbud', role: Role.KADIV_KABINET },
+    { nim: '103022500034', nama: 'DJ Vallentino Manbait', unitId: 'sekretaris', role: Role.SEKRETARIS_INTI },
+    { nim: '101052500041', nama: 'Yulita Lasamahu', unitId: 'sekretaris', role: Role.SEKRETARIS_INTI },
+    { nim: '102022500341', nama: 'Shiva Reyhana Hamtra', unitId: 'bendahara', role: Role.BENDAHARA_INTI },
+    { nim: '104022400195', nama: 'Filadelvia Costansa Leky', unitId: 'bendahara', role: Role.BENDAHARA_INTI },
+    { nim: '103012400374', nama: 'Ahmad Rifqy Khalid', unitId: 'sekretaris', role: Role.SEKRETARIS_INTI },
   ]
 
-  for (const u of demoUsers) {
+  for (const u of officialUsers) {
     const user = await prisma.user.upsert({
       where: { nim: u.nim },
-      update: {},
+      update: { nama: u.nama, aktif: true },
       create: {
         nim: u.nim,
         nama: u.nama,
         passwordHash,
-        mustChangePassword: false,
+        mustChangePassword: true,
         aktif: true,
       },
     })

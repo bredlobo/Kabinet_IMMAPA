@@ -21,7 +21,7 @@ import { api } from '../services/api'
 import type { User } from '../types'
 
 const loginSchema = z.object({
-  nim: z.string().regex(/^\d{10}$/, 'NIM harus 10 digit angka'),
+  nim: z.string().regex(/^\d{8,15}$/, 'NIM harus berupa 8–15 digit angka'),
   password: z.string().min(1, 'Password wajib diisi'),
 })
 
@@ -131,13 +131,11 @@ export function LoginPage() {
             <ImmapaLogo size="xl" />
             <div className="text-xs space-y-1.5">
               <p className="font-head font-bold text-sm text-white">
-                Akun Demo Pengurus
+                Akses Resmi Pengurus
               </p>
               <p className="text-white/65 leading-relaxed">
-                NIM: <span className="num text-white">1101000001</span> –{' '}
-                <span className="num text-white">1101000010</span>
-                <br />
-                Password: <span className="num text-maroon-300">immapa123</span>
+                Masuk menggunakan NIM resmi Telkom University yang telah
+                didaftarkan pada periode kabinet aktif.
               </p>
             </div>
           </motion.div>
@@ -188,10 +186,7 @@ export function LoginPage() {
                     Masuk Kabinet
                   </h2>
                   <p className="text-xs sm:text-sm text-white/60 mt-1">
-                    Demo NIM:{' '}
-                    <span className="num text-white">1101000001</span> ·
-                    Password:{' '}
-                    <span className="num text-maroon-300">immapa123</span>
+                    Masukkan NIM dan password akun pengurus IMMAPA Anda.
                   </p>
                 </div>
 
@@ -220,7 +215,7 @@ export function LoginPage() {
                     <input
                       className="input mt-1 num"
                       inputMode="numeric"
-                      placeholder="1101000001"
+                      placeholder="Masukkan NIM"
                       aria-describedby="login-nim-err"
                       {...loginForm.register('nim')}
                     />
