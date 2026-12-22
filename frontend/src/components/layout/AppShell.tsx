@@ -310,7 +310,28 @@ export function AppShell() {
                 {user.nama}
               </p>
               <p className="text-[11px] font-mono text-maroon-300 truncate mt-0.5">
-                {user.memberships.map((m) => m.role).join(' · ')}
+                {user.memberships
+                  .map((m) => {
+                    if (m.role === 'KADIV_KABINET' || m.role === 'DIVISI') {
+                      const uName =
+                        units.find((u) => u.id === m.unitId)?.nama ?? m.unitId
+                      return m.role === 'KADIV_KABINET'
+                        ? `Kadiv ${uName}`
+                        : `Divisi ${uName}`
+                    }
+                    if (
+                      m.role === 'KADIV_CENDRAWAKU' ||
+                      m.role === 'CENDRAWAKU'
+                    ) {
+                      const uName =
+                        units.find((u) => u.id === m.unitId)?.nama ?? m.unitId
+                      return m.role === 'KADIV_CENDRAWAKU'
+                        ? `Kadiv ${uName}`
+                        : uName
+                    }
+                    return ROLE_LABELS[m.role] ?? m.role
+                  })
+                  .join(' · ')}
               </p>
             </div>
           </div>
