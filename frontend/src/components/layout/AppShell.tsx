@@ -185,7 +185,84 @@ export function AppShell() {
   const pendingSuratCount = store.surat.filter(
     (s) => s.status === 'Direview',
   ).length
-  const unreadCount = notifRead ? 0 : Math.max(1, pendingSuratCount + 1)
+  const userUnitIds = user.memberships.map((m) => m.unitId)
+  const isKetuaOrSekretaris = user.memberships.some((m) =>
+    ['KETUA_WAKIL', 'WAKIL_KETUA', 'SEKRETARIS_INTI'].includes(m.role),
+  )
+  const isKominfoOrKetua = user.memberships.some(
+    (m) => m.unitId === '*' || m.unitId === 'kominfo',
+  )
+
+  const liveNotifs: Array<{
+    id: string
+    title: string
+    subtitle: string
+    to: string
+    tone: 'neutral' | 'alert'
+  }> = []
+
+  // 1. Tugas MOM yang ditunjuk ke akun yang sedang login (belum selesai)
+  store.mom.forEach((m) => {
+    m.tasks.forEach((t, idx) => {
+      if (
+        !t.selesai &&
+        t.pj.trim().toLowerCase() === user.nama.trim().toLowerCase()
+      ) {
+        liveNotifs.push({
+          id: `task-${m.id}-${idx}`,
+          title: `Tugas MOM: ${t.nama}`,
+          subtitle: t.tenggat
+            ? `Tenggat ${t.tenggat} · ${m.nomor || m.jenis}`
+            : `MOM ${m.nomor || m.jenis}`,
+          to: `/app/mom/${m.id}`,
+          tone: 'neutral',
+        })
+      }
+    })
+  })
+
+  // 2. Surat menunggu pengecekan (khusus Ketua, Wakil, Sekretaris Inti)
+  if (isKetuaOrSekretaris && pendingSuratCount > 0) {
+    liveNotifs.push({
+      id: 'surat-direview',
+      title: `${pendingSuratCount} surat menunggu pengecekan`,
+      subtitle: 'Periksa antrian di modul Sekretaris',
+      to: '/app/unit/sekretaris',
+      tone: 'alert',
+    })
+  }
+
+  // 3. Surat berstatus Revisi di unit milik user
+  const revisiSurats = store.surat.filter(
+    (s) =>
+      s.status === 'Revisi' &&
+      (userUnitIds.includes('*') || userUnitIds.includes(s.unitId)),
+  )
+  if (revisiSurats.length > 0) {
+    liveNotifs.push({
+      id: 'surat-revisi',
+      title: `${revisiSurats.length} surat perlu direvisi`,
+      subtitle: revisiSurats[0].perihal,
+      to: `/app/unit/${revisiSurats[0].unitId}`,
+      tone: 'alert',
+    })
+  }
+
+  // 4. Request poster baru untuk Kominfo / Ketua / Wakil
+  const pendingPosterCount = store.posters.filter(
+    (p) => p.status === 'Diajukan',
+  ).length
+  if (isKominfoOrKetua && pendingPosterCount > 0) {
+    liveNotifs.push({
+      id: 'poster-baru',
+      title: `${pendingPosterCount} request desain poster baru`,
+      subtitle: 'Buka modul Kominfo untuk memproses',
+      to: '/app/unit/kominfo',
+      tone: 'neutral',
+    })
+  }
+
+  const unreadCount = notifRead ? 0 : liveNotifs.length
 
   const renderSidebarNav = (
     isCollapsed: boolean,
@@ -484,7 +561,7 @@ export function AppShell() {
                     <span className="font-head font-bold text-sm text-white">
                       Notifikasi
                     </span>
-                    {!notifRead && (
+                    {!notifRead && liveNotifs.length > 0 && (
                       <button
                         onClick={() => setNotifRead(true)}
                         className="text-xs font-semibold text-navy-400 hover:text-white"
@@ -493,24 +570,42 @@ export function AppShell() {
                       </button>
                     )}
                   </div>
-                  <div className="space-y-2.5 text-sm">
-                    <div className="p-2.5 rounded-xl bg-white/[0.04] border border-white/10">
-                      <p className="font-semibold text-white">
-                        Anda ditunjuk PJ tugas di MOM Pleno
-                      </p>
-                      <p className="text-xs text-white/55 mt-0.5">
-                        Tenggat besok (H-1)
-                      </p>
+                  {liveNotifs.length === 0 ? (
+                    <p className="text-xs text-white/55 text-center py-4">
+                      Belum ada notifikasi baru.
+                    </p>
+                  ) : (
+                    <div className="space-y-2 text-sm max-h-72 overflow-y-auto">
+                      {liveNotifs.map((n) => (
+                        <button
+                          key={n.id}
+                          type="button"
+                          onClick={() => {
+                            setBellOpen(false)
+                            navigate(n.to)
+                          }}
+                          className={`w-full text-left p-2.5 rounded-xl border transition-colors ${
+                            n.tone === 'alert'
+                              ? 'bg-maroon-500/15 border-maroon-300/30 hover:bg-maroon-500/25'
+                              : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.08]'
+                          }`}
+                        >
+                          <p
+                            className={`font-semibold ${
+                              n.tone === 'alert'
+                                ? 'text-maroon-300'
+                                : 'text-white'
+                            }`}
+                          >
+                            {n.title}
+                          </p>
+                          <p className="text-xs text-white/55 mt-0.5 truncate">
+                            {n.subtitle}
+                          </p>
+                        </button>
+                      ))}
                     </div>
-                    <div className="p-2.5 rounded-xl bg-maroon-500/15 border border-maroon-300/30">
-                      <p className="font-semibold text-maroon-300">
-                        {pendingSuratCount} surat menunggu persetujuan
-                      </p>
-                      <p className="text-xs text-white/60 mt-0.5">
-                        Periksa antrian di modul Sekretaris
-                      </p>
-                    </div>
-                  </div>
+                  )}
                 </motion.div>
               )}
             </AnimatePresence>
