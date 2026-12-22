@@ -19,10 +19,10 @@ const ROLE_OPTIONS: Array<{ value: Role; label: string; defaultUnit: string }> =
   [
     {
       value: 'KADIV_KABINET',
-      label: 'Kepala / Wakil Divisi Kabinet',
+      label: 'Ketua Divisi',
       defaultUnit: 'senbud',
     },
-    { value: 'DIVISI', label: 'Anggota / Pengurus Divisi', defaultUnit: 'senbud' },
+    { value: 'DIVISI', label: 'Anggota Divisi', defaultUnit: 'senbud' },
     { value: 'SEKRETARIS_INTI', label: 'Sekretaris Inti', defaultUnit: 'sekretaris' },
     { value: 'BENDAHARA_INTI', label: 'Bendahara Inti', defaultUnit: 'bendahara' },
     {
@@ -676,9 +676,9 @@ export function PengaturanPage() {
                     : newMember.unitId
                 const roleLabel =
                   newMember.role === 'KADIV_KABINET'
-                    ? `Kepala/Wakil Divisi · ${DIVISI_UNITS.find((u) => u.id === finalUnitId)?.nama ?? finalUnitId}`
+                    ? `Ketua Divisi ${DIVISI_UNITS.find((u) => u.id === finalUnitId)?.nama ?? finalUnitId}`
                     : newMember.role === 'DIVISI'
-                      ? `Divisi ${DIVISI_UNITS.find((u) => u.id === finalUnitId)?.nama ?? finalUnitId}`
+                      ? `Anggota Divisi ${DIVISI_UNITS.find((u) => u.id === finalUnitId)?.nama ?? finalUnitId}`
                     : newMember.role === 'KETUA_WAKIL_CENDRAWAKU'
                       ? 'Ketua Cendrawaku'
                       : newMember.role === 'WAKIL_CENDRAWAKU'

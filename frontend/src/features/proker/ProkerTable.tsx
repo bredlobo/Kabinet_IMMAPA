@@ -1,14 +1,16 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarDays, MapPin, Plus } from 'lucide-react'
+import { CalendarDays, MapPin, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Modal } from '../../components/ui'
 import {
   PROKER_STATUS_CLASS,
   PROKER_STATUS_LIST,
 } from '../../constants/permissions'
 import { useAuth } from '../../context/AuthContext'
+import { useStore } from '../../context/StoreContext'
 import { useToast } from '../../context/ToastContext'
 import { api } from '../../services/api'
-import type { ProkerStatus } from '../../types'
+import type { Proker, ProkerStatus } from '../../types'
 import { formatProkerDate } from '../../utils/format'
 import { ProkerFormModal } from './ProkerFormModal'
 
@@ -17,10 +19,16 @@ interface ProkerTableProps {
 }
 
 export function ProkerTable({ unitId }: ProkerTableProps) {
-  const { period, can } = useAuth()
+  const { period, can, user } = useAuth()
+  const store = useStore()
   const { notify } = useToast()
   const queryClient = useQueryClient()
   const [addOpen, setAddOpen] = useState(false)
+  const [editTarget, setEditTarget] = useState<Proker | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<Proker | null>(null)
+  const [deleting, setDeleting] = useState(false)
+
+  const canManageProker = can('proker.status')
 
   const { data = [], isLoading } = useQuery({
     queryKey: ['proker', period],
@@ -37,6 +45,29 @@ export function ProkerTable({ unitId }: ProkerTableProps) {
     await api.setStatus(id, status)
     queryClient.invalidateQueries({ queryKey: ['proker'] })
     notify(`Status "${nama}" diperbarui ke ${status}`, 'success')
+  }
+
+  const handleDeleteProker = async () => {
+    if (!deleteTarget) return
+    setDeleting(true)
+    try {
+      await api.deleteProker(deleteTarget.id)
+      await queryClient.invalidateQueries({ queryKey: ['proker'] })
+      store.recordLog(
+        user!.nama,
+        `Menghapus proker "${deleteTarget.nama}"`,
+        'Proker',
+      )
+      notify(`Proker "${deleteTarget.nama}" berhasil dihapus`, 'success')
+      setDeleteTarget(null)
+    } catch (err) {
+      notify(
+        err instanceof Error ? err.message : 'Gagal menghapus program kerja',
+        'error',
+      )
+    } finally {
+      setDeleting(false)
+    }
   }
 
   return (
@@ -99,30 +130,52 @@ export function ProkerTable({ unitId }: ProkerTableProps) {
                   {proker.tempat}
                 </span>
               </div>
-              <div>
-                {can('proker.status') ? (
-                  <select
-                    aria-label={`Status ${proker.nama}`}
-                    className="input !min-h-[40px] text-xs"
-                    value={proker.status}
-                    onChange={(e) =>
-                      handleStatusChange(
-                        proker.id,
-                        proker.nama,
-                        e.target.value as ProkerStatus,
-                      )
-                    }
-                  >
-                    {PROKER_STATUS_LIST.map((status) => (
-                      <option key={status}>{status}</option>
-                    ))}
-                  </select>
-                ) : (
-                  <span
-                    className={`inline-block text-xs font-semibold px-2.5 py-1 rounded-full ${PROKER_STATUS_CLASS[proker.status]}`}
-                  >
-                    {proker.status}
-                  </span>
+              <div className="flex items-center gap-2">
+                <div className="flex-1">
+                  {canManageProker ? (
+                    <select
+                      aria-label={`Status ${proker.nama}`}
+                      className="input !min-h-[40px] text-xs"
+                      value={proker.status}
+                      onChange={(e) =>
+                        handleStatusChange(
+                          proker.id,
+                          proker.nama,
+                          e.target.value as ProkerStatus,
+                        )
+                      }
+                    >
+                      {PROKER_STATUS_LIST.map((status) => (
+                        <option key={status}>{status}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <span
+                      className={`inline-block text-xs font-semibold px-2.5 py-1 rounded-full ${PROKER_STATUS_CLASS[proker.status]}`}
+                    >
+                      {proker.status}
+                    </span>
+                  )}
+                </div>
+                {canManageProker && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setEditTarget(proker)}
+                      aria-label={`Edit ${proker.nama}`}
+                      className="btn-ghost !min-h-[38px] !px-2.5 text-xs"
+                    >
+                      <Pencil size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget(proker)}
+                      aria-label={`Hapus ${proker.nama}`}
+                      className="btn-ghost !min-h-[38px] !px-2.5 text-xs !text-maroon-300 hover:!bg-maroon-500/20"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </>
                 )}
               </div>
             </li>
@@ -139,7 +192,14 @@ export function ProkerTable({ unitId }: ProkerTableProps) {
                 <th className="py-3 px-3 rounded-l-lg">Nama Program</th>
                 <th className="py-3 px-3">Waktu</th>
                 <th className="py-3 px-3">Tempat</th>
-                <th className="py-3 px-3 rounded-r-lg">Status</th>
+                <th
+                  className={`py-3 px-3 ${canManageProker ? '' : 'rounded-r-lg'}`}
+                >
+                  Status
+                </th>
+                {canManageProker && (
+                  <th className="py-3 px-3 rounded-r-lg text-right">Aksi</th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-white/10">
@@ -156,7 +216,7 @@ export function ProkerTable({ unitId }: ProkerTableProps) {
                   </td>
                   <td className="py-3 px-3 text-white/65">{proker.tempat}</td>
                   <td className="py-3 px-3">
-                    {can('proker.status') ? (
+                    {canManageProker ? (
                       <select
                         aria-label={`Status ${proker.nama}`}
                         className="input !min-h-[38px] max-w-[180px]"
@@ -181,6 +241,30 @@ export function ProkerTable({ unitId }: ProkerTableProps) {
                       </span>
                     )}
                   </td>
+                  {canManageProker && (
+                    <td className="py-3 px-3 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setEditTarget(proker)}
+                          aria-label={`Edit ${proker.nama}`}
+                          className="btn-ghost !min-h-[34px] !px-2.5 text-xs"
+                        >
+                          <Pencil size={14} />
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(proker)}
+                          aria-label={`Hapus ${proker.nama}`}
+                          className="btn-ghost !min-h-[34px] !px-2.5 text-xs !text-maroon-300 hover:!bg-maroon-500/20"
+                        >
+                          <Trash2 size={14} />
+                          Hapus
+                        </button>
+                      </div>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -193,6 +277,44 @@ export function ProkerTable({ unitId }: ProkerTableProps) {
           defaultUnitId={unitId}
           onClose={() => setAddOpen(false)}
         />
+      )}
+
+      {editTarget && (
+        <ProkerFormModal
+          initialProker={editTarget}
+          onClose={() => setEditTarget(null)}
+        />
+      )}
+
+      {deleteTarget && (
+        <Modal
+          title="Hapus Program Kerja"
+          onClose={() => !deleting && setDeleteTarget(null)}
+        >
+          <p className="text-sm text-white/80 leading-relaxed">
+            Apakah Anda yakin ingin menghapus program kerja{' '}
+            <b className="text-white">{deleteTarget.nama}</b>? Tindakan ini
+            tidak dapat dibatalkan.
+          </p>
+          <div className="flex gap-2 mt-4">
+            <button
+              type="button"
+              disabled={deleting}
+              className="btn btn-ghost flex-1"
+              onClick={() => setDeleteTarget(null)}
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={deleting}
+              className="btn btn-danger flex-1"
+              onClick={handleDeleteProker}
+            >
+              {deleting ? 'Menghapus...' : 'Ya, Hapus Proker'}
+            </button>
+          </div>
+        </Modal>
       )}
     </div>
   )

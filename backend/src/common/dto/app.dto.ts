@@ -76,6 +76,35 @@ export class UpdateProkerStatusDto {
   status: string
 }
 
+export class UpdateProkerDto {
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  unitId?: string
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  nama?: string
+
+  @IsOptional()
+  @IsString()
+  mulai?: string | null
+
+  @IsOptional()
+  @IsString()
+  selesai?: string | null
+
+  @IsOptional()
+  @IsString()
+  @IsIn(['Dalam kampus', 'Luar kampus'])
+  tempat?: string
+
+  @IsOptional()
+  @IsIn(['Belum berjalan', 'Sedang berjalan', 'Selesai', 'Batal'])
+  status?: string
+}
+
 export class CreateSuratDto {
   @IsOptional()
   @IsString()

@@ -177,6 +177,22 @@ export const api = {
     })
   },
 
+  updateProker(
+    id: string,
+    payload: Partial<Omit<Proker, 'id'>>,
+  ): Promise<Proker> {
+    return request<Proker>(`/proker/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  deleteProker(id: string): Promise<{ ok: boolean; id: string }> {
+    return request<{ ok: boolean; id: string }>(`/proker/${id}`, {
+      method: 'DELETE',
+    })
+  },
+
   // ===== SURAT =====
   listSurat(period: string): Promise<Surat[]> {
     return request<Surat[]>(`/surat?period=${encodeURIComponent(period)}`)
@@ -289,8 +305,8 @@ export const api = {
       KETUA_WAKIL_CENDRAWAKU: 'Ketua Cendrawaku',
       WAKIL_CENDRAWAKU: 'Wakil Ketua Cendrawaku',
       KADIV_CENDRAWAKU: 'Kepala / Wakil Divisi Cendrawaku',
-      KADIV_KABINET: 'Kepala / Wakil Divisi Kabinet',
-      DIVISI: 'Divisi',
+      KADIV_KABINET: 'Ketua Divisi',
+      DIVISI: 'Anggota Divisi',
     }
     const rows = await request<
       Array<{
@@ -309,12 +325,12 @@ export const api = {
         if (m.role === 'KADIV_KABINET') {
           const unitName =
             units.find((u) => u.id === m.unitId)?.nama ?? m.unitId
-          return `Kepala/Wakil Divisi · ${unitName}`
+          return `Ketua Divisi ${unitName}`
         }
         if (m.role === 'DIVISI') {
           const unitName =
             units.find((u) => u.id === m.unitId)?.nama ?? m.unitId
-          return `Divisi ${unitName}`
+          return `Anggota Divisi ${unitName}`
         }
         if (m.role === 'KETUA_WAKIL_CENDRAWAKU') {
           return 'Ketua Cendrawaku'

@@ -1,7 +1,9 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  NotFoundException,
   Param,
   Patch,
   Post,
@@ -17,6 +19,7 @@ import { Roles } from '../../common/decorators/roles.decorator'
 import {
   CreateProkerDto,
   parsePagination,
+  UpdateProkerDto,
   UpdateProkerStatusDto,
 } from '../../common/dto/app.dto'
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard'
@@ -100,5 +103,71 @@ export class ProkerController {
     })
 
     return updated
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.KETUA_WAKIL)
+  @Patch(':id')
+  async update(
+    @CurrentUser() user: JwtUser,
+    @Param('id') id: string,
+    @Body() body: UpdateProkerDto,
+  ) {
+    const before = await this.prisma.proker.findUnique({ where: { id } })
+    if (!before) throw new NotFoundException('Program kerja tidak ditemukan')
+    await assertActivePeriod(this.prisma, before.periodId)
+
+    const updated = await this.prisma.proker.update({
+      where: { id },
+      data: {
+        ...(body.unitId !== undefined ? { unitId: body.unitId } : {}),
+        ...(body.nama !== undefined ? { nama: body.nama.trim() } : {}),
+        ...(body.mulai !== undefined ? { mulai: body.mulai || null } : {}),
+        ...(body.selesai !== undefined
+          ? { selesai: body.selesai || null }
+          : {}),
+        ...(body.tempat !== undefined ? { tempat: body.tempat } : {}),
+        ...(body.status !== undefined ? { status: body.status } : {}),
+      },
+    })
+
+    await this.prisma.activityLog.create({
+      data: {
+        periodId: updated.periodId,
+        by: user.nama,
+        aksi: `Mengedit proker "${updated.nama}" (${updated.unitId})`,
+        modul: 'Proker',
+      },
+    })
+
+    return updated
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.KETUA_WAKIL)
+  @Delete(':id')
+  async remove(@CurrentUser() user: JwtUser, @Param('id') id: string) {
+    const existing = await this.prisma.proker.findUnique({ where: { id } })
+    if (!existing) throw new NotFoundException('Program kerja tidak ditemukan')
+    await assertActivePeriod(this.prisma, existing.periodId)
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.transaksi.updateMany({
+        where: { prokerId: id },
+        data: { prokerId: null },
+      })
+      await tx.proker.delete({ where: { id } })
+    })
+
+    await this.prisma.activityLog.create({
+      data: {
+        periodId: existing.periodId,
+        by: user.nama,
+        aksi: `Menghapus proker "${existing.nama}" (${existing.unitId})`,
+        modul: 'Proker',
+      },
+    })
+
+    return { ok: true, id }
   }
 }

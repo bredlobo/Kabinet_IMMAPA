@@ -393,8 +393,8 @@ export function AppShell() {
                       const uName =
                         units.find((u) => u.id === m.unitId)?.nama ?? m.unitId
                       return m.role === 'KADIV_KABINET'
-                        ? `Kadiv ${uName}`
-                        : `Divisi ${uName}`
+                        ? `Ketua Divisi ${uName}`
+                        : `Anggota Divisi ${uName}`
                     }
                     if (
                       m.role === 'KADIV_CENDRAWAKU' ||
@@ -504,8 +504,8 @@ export function AppShell() {
                       const uName =
                         units.find((u) => u.id === m.unitId)?.nama ?? m.unitId
                       return m.role === 'KADIV_KABINET'
-                        ? `Kadiv ${uName}`
-                        : `Divisi ${uName}`
+                        ? `Ketua Divisi ${uName}`
+                        : `Anggota Divisi ${uName}`
                     }
                     if (m.role === 'KADIV_CENDRAWAKU' || m.role === 'CENDRAWAKU') {
                       const uName =

@@ -7,10 +7,11 @@ import { useStore } from '../../context/StoreContext'
 import { useToast } from '../../context/ToastContext'
 import { units } from '../../data/mock'
 import { api } from '../../services/api'
-import type { ProkerStatus } from '../../types'
+import type { Proker, ProkerStatus } from '../../types'
 
 interface ProkerFormModalProps {
   defaultUnitId?: string
+  initialProker?: Proker
   onClose: () => void
 }
 
@@ -18,6 +19,7 @@ const PROKER_UNITS = units.filter((u) => u.type !== 'INTI')
 
 export function ProkerFormModal({
   defaultUnitId,
+  initialProker,
   onClose,
 }: ProkerFormModalProps) {
   const { user } = useAuth()
@@ -25,18 +27,23 @@ export function ProkerFormModal({
   const { notify } = useToast()
   const queryClient = useQueryClient()
 
+  const isEdit = Boolean(initialProker)
+
   const initialUnit =
-    defaultUnitId && PROKER_UNITS.some((u) => u.id === defaultUnitId)
+    initialProker?.unitId ||
+    (defaultUnitId && PROKER_UNITS.some((u) => u.id === defaultUnitId)
       ? defaultUnitId
-      : PROKER_UNITS[0].id
+      : PROKER_UNITS[0].id)
 
   const [form, setForm] = useState({
-    nama: '',
+    nama: initialProker?.nama || '',
     unitId: initialUnit,
-    mulai: '',
-    selesai: '',
-    tempat: 'Dalam kampus' as 'Dalam kampus' | 'Luar kampus',
-    status: 'Belum berjalan' as ProkerStatus,
+    mulai: initialProker?.mulai || '',
+    selesai: initialProker?.selesai || '',
+    tempat: (initialProker?.tempat || 'Dalam kampus') as
+      | 'Dalam kampus'
+      | 'Luar kampus',
+    status: (initialProker?.status || 'Belum berjalan') as ProkerStatus,
   })
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -59,39 +66,54 @@ export function ProkerFormModal({
     setSaving(true)
     setError('')
     try {
-      const created = await api.addProker({
+      const payload = {
         nama: form.nama.trim(),
         unitId: form.unitId,
         mulai: form.mulai || null,
         selesai: form.selesai || null,
         tempat: form.tempat,
         status: form.status,
-      })
+      }
+
+      const saved = isEdit
+        ? await api.updateProker(initialProker!.id, payload)
+        : await api.addProker(payload)
 
       await queryClient.invalidateQueries({ queryKey: ['proker'] })
       const unitName =
-        PROKER_UNITS.find((u) => u.id === created.unitId)?.nama ??
-        created.unitId
+        PROKER_UNITS.find((u) => u.id === saved.unitId)?.nama ?? saved.unitId
       store.recordLog(
         user!.nama,
-        `Menambah proker "${created.nama}" (${unitName})`,
+        isEdit
+          ? `Mengedit proker "${saved.nama}" (${unitName})`
+          : `Menambah proker "${saved.nama}" (${unitName})`,
         'Proker',
       )
       notify(
-        `Proker "${created.nama}" berhasil ditambahkan ke ${unitName}`,
+        isEdit
+          ? `Proker "${saved.nama}" berhasil diperbarui`
+          : `Proker "${saved.nama}" berhasil ditambahkan ke ${unitName}`,
         'success',
       )
       onClose()
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Gagal menyimpan program kerja',
+      )
     } finally {
       setSaving(false)
     }
   }
 
   return (
-    <Modal title="Tambah Program Kerja" onClose={onClose}>
+    <Modal
+      title={isEdit ? 'Edit Program Kerja' : 'Tambah Program Kerja'}
+      onClose={onClose}
+    >
       <p className="text-xs text-white/60 mb-3">
-        Program kerja baru akan langsung tampil di Beranda, dashboard divisi
-        terkait, Kalender, dan halaman publik.
+        {isEdit
+          ? 'Perubahan akan langsung diperbarui di Beranda, dashboard divisi, Kalender, dan halaman publik.'
+          : 'Program kerja baru akan langsung tampil di Beranda, dashboard divisi terkait, Kalender, dan halaman publik.'}
       </p>
 
       <Field label="Nama Program Kerja" err={error}>
@@ -169,7 +191,11 @@ export function ProkerFormModal({
         className="btn-crimson w-full mt-3"
         onClick={handleSubmit}
       >
-        {saving ? 'Menyimpan...' : 'Simpan & Tampilkan ke Dashboard'}
+        {saving
+          ? 'Menyimpan...'
+          : isEdit
+            ? 'Simpan Perubahan'
+            : 'Simpan & Tampilkan ke Dashboard'}
       </button>
     </Modal>
   )
