@@ -2,6 +2,7 @@
 FROM node:20-alpine AS builder
 
 WORKDIR /app
+RUN apk add --no-cache openssl
 
 # Copy package files
 COPY package*.json ./
@@ -23,7 +24,7 @@ FROM node:20-alpine
 WORKDIR /app
 
 # Install dumb-init untuk proper signal handling
-RUN apk add --no-cache dumb-init
+RUN apk add --no-cache dumb-init openssl
 
 # Copy package files
 COPY package*.json ./
@@ -55,4 +56,4 @@ EXPOSE 3000
 
 # Use dumb-init untuk proper signal handling
 ENTRYPOINT ["dumb-init", "--"]
-CMD ["node", "dist/main.js"]
+CMD ["node", "dist/src/main.js"]
