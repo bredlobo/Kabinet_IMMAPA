@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from 'react'
 import { ROLE_PERMISSIONS } from '../constants/permissions'
-import { periods, users } from '../data/mock'
+import { periods } from '../data/mock'
 import { clearSession, getSavedUser, getToken } from '../services/api'
 import type { Action, User } from '../types'
 
@@ -67,7 +67,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       if (
         (membership.role === 'CENDRAWAKU' ||
-          membership.role === 'KETUA_WAKIL_CENDRAWAKU') &&
+          membership.role === 'KETUA_WAKIL_CENDRAWAKU' ||
+          membership.role === 'WAKIL_CENDRAWAKU') &&
         membership.unitId === 'cendrawaku' &&
         (targetUnitId === 'cendrawaku' || targetUnitId.startsWith('cendrawaku-'))
       ) {
@@ -84,7 +85,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         m.unitId === '*' ||
         m.unitId === unitId ||
         (m.role === 'SEKRETARIS_INTI' && unitId !== 'bendahara') ||
-        ((m.role === 'CENDRAWAKU' || m.role === 'KETUA_WAKIL_CENDRAWAKU') &&
+        ((m.role === 'CENDRAWAKU' ||
+          m.role === 'KETUA_WAKIL_CENDRAWAKU' ||
+          m.role === 'WAKIL_CENDRAWAKU') &&
           m.unitId === 'cendrawaku' &&
           (unitId === 'cendrawaku' || unitId.startsWith('cendrawaku-'))),
     )
@@ -98,5 +101,3 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     </AuthContext.Provider>
   )
 }
-
-export { users }

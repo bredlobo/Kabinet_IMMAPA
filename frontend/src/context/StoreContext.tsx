@@ -535,6 +535,12 @@ function useStoreState() {
       return res.tempPassword
     },
 
+    deleteMember: async (nim: string, by: string): Promise<void> => {
+      await api.deleteMember(nim)
+      setMembers((prev) => prev.filter((member) => member.nim !== nim))
+      recordLog(by, `Hapus akun anggota ${nim}`, 'Anggota')
+    },
+
     addItem: (key: MasterItemKey, nama: string) => {
       getItemSetter(key)((prev) => [
         ...prev,

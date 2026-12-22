@@ -24,8 +24,16 @@ export class RolesGuard implements CanActivate {
     const user: JwtUser | undefined = request.user
     if (!user) throw new ForbiddenException('Akses ditolak')
 
-    const hasRole = user.memberships.some((m) =>
-      requiredRoles.includes(m.role),
+    const normalizeRole = (role: Role): Role => {
+      if (role === Role.WAKIL_KETUA) return Role.KETUA_WAKIL
+      if (role === Role.WAKIL_CENDRAWAKU) return Role.KETUA_WAKIL_CENDRAWAKU
+      return role
+    }
+
+    const hasRole = user.memberships.some(
+      (m) =>
+        requiredRoles.includes(m.role) ||
+        requiredRoles.includes(normalizeRole(m.role)),
     )
     if (!hasRole) {
       throw new ForbiddenException('Peran Anda tidak memiliki izin untuk aksi ini')
@@ -40,7 +48,9 @@ export function assertUnitAccess(user: JwtUser, targetUnitId: string): void {
       m.unitId === '*' ||
       m.role === Role.SEKRETARIS_INTI ||
       m.unitId === targetUnitId ||
-      ((m.role === Role.CENDRAWAKU || m.role === Role.KETUA_WAKIL_CENDRAWAKU) &&
+      ((m.role === Role.CENDRAWAKU ||
+        m.role === Role.KETUA_WAKIL_CENDRAWAKU ||
+        m.role === Role.WAKIL_CENDRAWAKU) &&
         m.unitId === 'cendrawaku' &&
         (targetUnitId === 'cendrawaku' ||
           targetUnitId.startsWith('cendrawaku-'))),

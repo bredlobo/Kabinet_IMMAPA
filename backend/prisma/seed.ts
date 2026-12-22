@@ -14,8 +14,8 @@ async function main() {
       id: '2027',
       label: 'Periode 2027 (Aktif)',
       active: true,
-      nomorSurat: 2,
-      nomorMom: 1,
+      nomorSurat: 0,
+      nomorMom: 0,
     },
   })
 
@@ -82,7 +82,7 @@ async function main() {
     role: Role
   }> = [
     { nim: '103012400399', nama: 'Bred Jonatan Lobo', unitId: '*', role: Role.KETUA_WAKIL },
-    { nim: '103012400174', nama: 'Junior Mourits Hotty', unitId: '*', role: Role.KETUA_WAKIL },
+    { nim: '103012400174', nama: 'Junior Mourits Hotty', unitId: '*', role: Role.WAKIL_KETUA },
     { nim: '104022500268', nama: 'Florence Ivana Marceline Hitipeuw', unitId: 'pengmas', role: Role.KADIV_KABINET },
     { nim: '102032500112', nama: 'Petrus Kanisius Sarkol', unitId: 'internal', role: Role.KADIV_KABINET },
     { nim: '104022500167', nama: 'Salvania Callixta Anselma Moi', unitId: 'eksternal', role: Role.KADIV_KABINET },
@@ -107,6 +107,10 @@ async function main() {
         mustChangePassword: true,
         aktif: true,
       },
+    })
+
+    await prisma.membership.deleteMany({
+      where: { userId: user.id, NOT: { unitId: u.unitId, role: u.role } },
     })
 
     await prisma.membership.upsert({
@@ -177,7 +181,9 @@ async function main() {
     })
   }
 
-  console.log('Seed selesai! Akun demo: NIM 1101000001-1101000009, password: immapa123')
+  console.log(
+    'Seed selesai! 13 pengurus resmi Kabinet IMMAPA 2027 siap digunakan (password awal: 12345678).',
+  )
 }
 
 main()

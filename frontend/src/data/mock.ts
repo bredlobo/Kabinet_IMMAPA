@@ -8,7 +8,6 @@ import type {
   Surat,
   Transaksi,
   Unit,
-  User,
 } from '../types'
 
 export const units: Unit[] = [
@@ -65,109 +64,20 @@ export const prokerSeed: Proker[] = [
   createProker(14, 'Cendrawaku (Main Event)', 'cendrawaku', '2027-11-20', null, 'Dalam kampus'),
 ]
 
-export const users: User[] = []
-
 export const periods: Period[] = [
   { id: '2027', label: 'Periode 2027 (Aktif)', active: true },
   { id: '2026', label: 'Periode 2026 (Arsip)', active: false },
 ]
 
-export const suratSeed: Surat[] = [
-  {
-    id: 's1',
-    jenis: 'Surat Peminjaman',
-    perihal: 'Peminjaman Aula Charity I',
-    unitId: 'pengmas',
-    tujuan: 'Kemahasiswaan',
-    ket: '',
-    status: 'Direview',
-    fileName: 'Surat-Peminjaman-Aula-Charity-I.pdf',
-    by: 'Sekdiv Pengmas',
-    tgl: '2027-05-20',
-  },
-  {
-    id: 's2',
-    jenis: 'Surat Undangan',
-    perihal: 'Undangan Mangente',
-    unitId: 'eksternal',
-    tujuan: 'Mitra',
-    ket: '',
-    status: 'Selesai',
-    nomor: '002/IMMAPA/V/2027',
-    fileName: 'Undangan-Mangente-Final.pdf',
-    by: 'Sekdiv Eksternal',
-    tgl: '2027-05-10',
-  },
-]
+export const suratSeed: Surat[] = []
 
-export const momSeed: Mom[] = [
-  {
-    id: 'm1',
-    nomor: '002/MOM/IMMAPA/V/2027',
-    jenis: 'Pleno',
-    tgl: '2027-05-12',
-    tempat: 'Ruang Sidang',
-    unitId: 'sekretaris',
-    hadir: ['Ketua (Demo)', 'Sekum (Demo)'],
-    agenda: 'Evaluasi Charity I',
-    bahas: 'Persiapan dana dan lokasi',
-    putusan: 'Lokasi disetujui',
-    tasks: [
-      {
-        nama: 'Kirim proposal',
-        pj: 'Sekum (Demo)',
-        tenggat: '2027-05-15',
-        selesai: false,
-      },
-    ],
-    by: 'Sekum (Demo)',
-  },
-]
+export const momSeed: Mom[] = []
 
-export const rapatSeed: Rapat[] = [
-  {
-    id: 'r1',
-    judul: 'Rapat Divisi Internal',
-    tgl: '2027-05-14',
-    unitId: 'internal',
-    tempat: 'Gedung Kuliah',
-  },
-]
+export const rapatSeed: Rapat[] = []
 
 export const transaksiSeed: Transaksi[] = []
 
-export const membersSeed: Member[] = [
-  {
-    nim: '1101000001',
-    nama: 'Ketua & Wakil (Demo)',
-    jabatan: ['Ketua & Wakil'],
-    aktif: true,
-  },
-  {
-    nim: '1101000002',
-    nama: 'Sekretaris Inti (Demo)',
-    jabatan: ['Sekretaris Inti'],
-    aktif: true,
-  },
-  {
-    nim: '1101000003',
-    nama: 'Bendahara Inti (Demo)',
-    jabatan: ['Bendahara Inti'],
-    aktif: true,
-  },
-  {
-    nim: '1101000007',
-    nama: 'Divisi Internal (Demo)',
-    jabatan: ['Divisi Internal'],
-    aktif: true,
-  },
-  {
-    nim: '1101000009',
-    nama: 'Cendrawaku (Demo)',
-    jabatan: ['Cendrawaku'],
-    aktif: true,
-  },
-]
+export const membersSeed: Member[] = []
 
 export const jenisSuratSeed: MasterItem[] = [
   { nama: 'Proposal', aktif: true, dipakai: false },

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Copy, Download, KeyRound, Upload } from 'lucide-react'
+import { Copy, Download, KeyRound, Trash2, Upload } from 'lucide-react'
 import { Badge, Field, Modal, Tabs } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { useStore } from '../context/StoreContext'
@@ -27,7 +27,12 @@ const ROLE_OPTIONS: Array<{ value: Role; label: string; defaultUnit: string }> =
     { value: 'BENDAHARA_INTI', label: 'Bendahara Inti', defaultUnit: 'bendahara' },
     {
       value: 'KETUA_WAKIL_CENDRAWAKU',
-      label: 'Ketua & Wakil Cendrawaku',
+      label: 'Ketua Cendrawaku',
+      defaultUnit: 'cendrawaku',
+    },
+    {
+      value: 'WAKIL_CENDRAWAKU',
+      label: 'Wakil Ketua Cendrawaku',
       defaultUnit: 'cendrawaku',
     },
     {
@@ -40,7 +45,8 @@ const ROLE_OPTIONS: Array<{ value: Role; label: string; defaultUnit: string }> =
       label: 'Panitia / Anggota Cendrawaku',
       defaultUnit: 'cendrawaku-logistik',
     },
-    { value: 'KETUA_WAKIL', label: 'Ketua / Wakil Ketua Kabinet', defaultUnit: '*' },
+    { value: 'KETUA_WAKIL', label: 'Ketua Umum', defaultUnit: '*' },
+    { value: 'WAKIL_KETUA', label: 'Wakil Ketua Umum', defaultUnit: '*' },
   ]
 
 function MasterItemList({
@@ -103,7 +109,9 @@ export function PengaturanPage() {
   const roles = user!.memberships.map((m) => m.role)
   const hasFullSettings = can('settings')
   const isKetuaCendrawaku =
-    !hasFullSettings && roles.includes('KETUA_WAKIL_CENDRAWAKU')
+    !hasFullSettings &&
+    (roles.includes('KETUA_WAKIL_CENDRAWAKU') ||
+      roles.includes('WAKIL_CENDRAWAKU'))
   const isKadivCendrawaku =
     !hasFullSettings &&
     !isKetuaCendrawaku &&
@@ -133,6 +141,7 @@ export function PengaturanPage() {
             'KADIV_CENDRAWAKU',
             'CENDRAWAKU',
             'KETUA_WAKIL_CENDRAWAKU',
+            'WAKIL_CENDRAWAKU',
           ].includes(r.value),
         )
       : isKadivKabinet
@@ -163,6 +172,7 @@ export function PengaturanPage() {
     roles.includes('DIVISI') ||
     roles.includes('CENDRAWAKU') ||
     roles.includes('KETUA_WAKIL_CENDRAWAKU') ||
+    roles.includes('WAKIL_CENDRAWAKU') ||
     roles.includes('KADIV_CENDRAWAKU')
       ? ['Sumber Dana']
       : []),
@@ -235,6 +245,11 @@ export function PengaturanPage() {
   })
   const [memberError, setMemberError] = useState('')
   const [savingMember, setSavingMember] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<{
+    nim: string
+    nama: string
+  } | null>(null)
+  const [deletingMember, setDeletingMember] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   if (!tabs.length) {
@@ -367,6 +382,22 @@ export function PengaturanPage() {
                       >
                         {member.aktif ? 'Nonaktifkan' : 'Aktifkan'}
                       </button>
+                      {hasFullSettings && member.nim !== user!.nim && (
+                        <button
+                          className="btn btn-ghost !text-maroon-300 hover:!bg-maroon-500/20"
+                          disabled={readOnly}
+                          aria-label={`Hapus akun ${member.nama}`}
+                          onClick={() =>
+                            setDeleteTarget({
+                              nim: member.nim,
+                              nama: member.nama,
+                            })
+                          }
+                        >
+                          <Trash2 size={16} />
+                          Hapus
+                        </button>
+                      )}
                     </>
                   )}
                 </li>
@@ -649,7 +680,9 @@ export function PengaturanPage() {
                     : newMember.role === 'DIVISI'
                       ? `Divisi ${DIVISI_UNITS.find((u) => u.id === finalUnitId)?.nama ?? finalUnitId}`
                     : newMember.role === 'KETUA_WAKIL_CENDRAWAKU'
-                      ? 'Ketua & Wakil Cendrawaku'
+                      ? 'Ketua Cendrawaku'
+                      : newMember.role === 'WAKIL_CENDRAWAKU'
+                        ? 'Wakil Ketua Cendrawaku'
                       : newMember.role === 'KADIV_CENDRAWAKU'
                         ? `Kepala/Wakil Divisi Cendrawaku · ${CENDRAWAKU_SUBDIVISIONS.find((u) => u.id === finalUnitId)?.nama ?? finalUnitId}`
                         : newMember.role === 'CENDRAWAKU'
@@ -700,6 +733,57 @@ export function PengaturanPage() {
           >
             {savingMember ? 'Menyimpan...' : 'Simpan & Buat Password Sementara'}
           </button>
+        </Modal>
+      )}
+
+      {deleteTarget && (
+        <Modal
+          title="Hapus Akun Anggota"
+          onClose={() => !deletingMember && setDeleteTarget(null)}
+        >
+          <p className="text-sm text-white/80 leading-relaxed">
+            Apakah Anda yakin ingin menghapus permanen akun{' '}
+            <b className="text-white">{deleteTarget.nama}</b> (
+            <span className="num text-navy-200">{deleteTarget.nim}</span>)?
+            Tindakan ini tidak dapat dibatalkan.
+          </p>
+          <div className="flex gap-2 mt-4">
+            <button
+              type="button"
+              disabled={deletingMember}
+              className="btn btn-ghost flex-1"
+              onClick={() => setDeleteTarget(null)}
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={deletingMember}
+              className="btn btn-danger flex-1"
+              onClick={async () => {
+                setDeletingMember(true)
+                try {
+                  await store.deleteMember(deleteTarget.nim, user!.nama)
+                  notify(
+                    `Akun ${deleteTarget.nama} berhasil dihapus`,
+                    'success',
+                  )
+                  setDeleteTarget(null)
+                } catch (err) {
+                  notify(
+                    err instanceof Error
+                      ? err.message
+                      : 'Gagal menghapus akun',
+                    'error',
+                  )
+                } finally {
+                  setDeletingMember(false)
+                }
+              }}
+            >
+              {deletingMember ? 'Menghapus...' : 'Ya, Hapus Akun'}
+            </button>
+          </div>
         </Modal>
       )}
 

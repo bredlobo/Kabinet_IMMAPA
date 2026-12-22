@@ -281,11 +281,13 @@ export const api = {
   // ===== MEMBERS =====
   async listMembers(): Promise<Member[]> {
     const roleLabel: Record<string, string> = {
-      KETUA_WAKIL: 'Ketua / Wakil',
+      KETUA_WAKIL: 'Ketua Umum',
+      WAKIL_KETUA: 'Wakil Ketua Umum',
       SEKRETARIS_INTI: 'Sekretaris Inti',
       BENDAHARA_INTI: 'Bendahara Inti',
       CENDRAWAKU: 'Panitia Cendrawaku',
-      KETUA_WAKIL_CENDRAWAKU: 'Ketua & Wakil Cendrawaku',
+      KETUA_WAKIL_CENDRAWAKU: 'Ketua Cendrawaku',
+      WAKIL_CENDRAWAKU: 'Wakil Ketua Cendrawaku',
       KADIV_CENDRAWAKU: 'Kepala / Wakil Divisi Cendrawaku',
       KADIV_KABINET: 'Kepala / Wakil Divisi Kabinet',
       DIVISI: 'Divisi',
@@ -315,7 +317,10 @@ export const api = {
           return `Divisi ${unitName}`
         }
         if (m.role === 'KETUA_WAKIL_CENDRAWAKU') {
-          return 'Ketua & Wakil Cendrawaku'
+          return 'Ketua Cendrawaku'
+        }
+        if (m.role === 'WAKIL_CENDRAWAKU') {
+          return 'Wakil Ketua Cendrawaku'
         }
         if (m.role === 'KADIV_CENDRAWAKU') {
           const unitName =
@@ -359,6 +364,12 @@ export const api = {
       `/members/${nim}/reset-password`,
       { method: 'POST' },
     )
+  },
+
+  deleteMember(nim: string) {
+    return request<{ ok: boolean; nim: string }>(`/members/${nim}`, {
+      method: 'DELETE',
+    })
   },
 
   // ===== MASTER & COUNTERS =====

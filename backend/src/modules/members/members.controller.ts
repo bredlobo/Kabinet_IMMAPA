@@ -1,9 +1,12 @@
 import {
+  BadRequestException,
   Body,
   ConflictException,
   Controller,
+  Delete,
   ForbiddenException,
   Get,
+  NotFoundException,
   Param,
   Patch,
   Post,
@@ -27,6 +30,7 @@ const CENDRAWAKU_ROLES: Role[] = [
   Role.CENDRAWAKU,
   Role.KADIV_CENDRAWAKU,
   Role.KETUA_WAKIL_CENDRAWAKU,
+  Role.WAKIL_CENDRAWAKU,
 ]
 
 function isCendrawakuUnit(unitId: string): boolean {
@@ -38,9 +42,21 @@ function assertCanManageTarget(
   targetRole: Role,
   targetUnitId: string,
 ): void {
-  if (actor.memberships.some((m) => m.role === Role.KETUA_WAKIL)) return
+  if (
+    actor.memberships.some(
+      (m) => m.role === Role.KETUA_WAKIL || m.role === Role.WAKIL_KETUA,
+    )
+  ) {
+    return
+  }
 
-  if (actor.memberships.some((m) => m.role === Role.KETUA_WAKIL_CENDRAWAKU)) {
+  if (
+    actor.memberships.some(
+      (m) =>
+        m.role === Role.KETUA_WAKIL_CENDRAWAKU ||
+        m.role === Role.WAKIL_CENDRAWAKU,
+    )
+  ) {
     if (CENDRAWAKU_ROLES.includes(targetRole) && isCendrawakuUnit(targetUnitId)) {
       return
     }
@@ -227,5 +243,32 @@ export class MembersController {
     })
 
     return { nim, tempPassword }
+  }
+
+  @Roles(Role.KETUA_WAKIL)
+  @Delete(':nim')
+  async remove(@CurrentUser() actor: JwtUser, @Param('nim') nim: string) {
+    if (actor.nim === nim) {
+      throw new BadRequestException('Tidak dapat menghapus akun Anda sendiri')
+    }
+
+    const existing = await this.prisma.user.findUnique({ where: { nim } })
+    if (!existing) throw new NotFoundException('Akun anggota tidak ditemukan')
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.membership.deleteMany({ where: { userId: existing.id } })
+      await tx.user.delete({ where: { id: existing.id } })
+    })
+
+    await this.prisma.activityLog.create({
+      data: {
+        periodId: '2027',
+        by: actor.nama,
+        aksi: `Hapus akun anggota ${existing.nama} (${nim})`,
+        modul: 'Anggota',
+      },
+    })
+
+    return { ok: true, nim }
   }
 }
