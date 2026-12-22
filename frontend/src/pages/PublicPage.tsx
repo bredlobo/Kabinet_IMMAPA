@@ -236,10 +236,12 @@ export function PublicPage() {
           >
             <option value="">Semua Divisi &amp; Event</option>
             {units
-              .filter((u) => u.type !== 'INTI')
+              .filter(
+                (u) => u.type !== 'INTI' && !u.id.startsWith('cendrawaku-'),
+              )
               .map((u) => (
                 <option key={u.id} value={u.id}>
-                  {u.nama}
+                  {u.id === 'cendrawaku' ? 'Cendrawaku' : u.nama}
                 </option>
               ))}
           </select>

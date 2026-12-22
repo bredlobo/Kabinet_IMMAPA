@@ -15,7 +15,9 @@ interface ProkerFormModalProps {
   onClose: () => void
 }
 
-const PROKER_UNITS = units.filter((u) => u.type !== 'INTI')
+const PROKER_UNITS = units.filter(
+  (u) => u.type !== 'INTI' && !u.id.startsWith('cendrawaku-'),
+)
 
 export function ProkerFormModal({
   defaultUnitId,

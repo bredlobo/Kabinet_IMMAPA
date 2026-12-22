@@ -19,7 +19,7 @@ export const units: Unit[] = [
   { id: 'internal', nama: 'Internal', type: 'DIVISI' },
   { id: 'bisnis', nama: 'Bisnis & Kreatif', type: 'DIVISI' },
   { id: 'kominfo', nama: 'Kominfo', type: 'DIVISI' },
-  { id: 'cendrawaku', nama: 'Cendrawaku (Inti)', type: 'EVENT' },
+  { id: 'cendrawaku', nama: 'Cendrawaku', type: 'EVENT' },
   { id: 'cendrawaku-sekretaris', nama: 'Sekretaris Cendrawaku', type: 'EVENT' },
   { id: 'cendrawaku-bendahara', nama: 'Bendahara Cendrawaku', type: 'EVENT' },
   { id: 'cendrawaku-logistik', nama: 'Logistik', type: 'EVENT' },
