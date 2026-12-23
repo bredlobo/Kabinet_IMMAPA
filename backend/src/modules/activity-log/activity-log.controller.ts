@@ -33,7 +33,7 @@ export class ActivityLogController {
   }
 
   // Dashboard deteksi anomali keamanan & operasional (khusus Ketua/Wakil & Sekretaris Inti)
-  @Roles(Role.KETUA_WAKIL, Role.SEKRETARIS_INTI)
+  @Roles(Role.KETUA_WAKIL, Role.SEKJEN, Role.SEKRETARIS_INTI)
   @Get('anomalies')
   async anomalies(@Query('period') period = '2027') {
     const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000)

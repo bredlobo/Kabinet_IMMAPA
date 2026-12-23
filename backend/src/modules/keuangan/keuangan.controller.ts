@@ -37,6 +37,7 @@ export class KeuanganController {
 
   @Roles(
     Role.KETUA_WAKIL,
+    Role.SEKJEN,
     Role.BENDAHARA_INTI,
     Role.KADIV_KABINET,
     Role.DIVISI,

@@ -40,7 +40,9 @@ export function MomDetailPage() {
   const canEditNomor = Boolean(
     !isReadOnly &&
       user?.memberships.some((m) =>
-        ['KETUA_WAKIL', 'WAKIL_KETUA', 'SEKRETARIS_INTI'].includes(m.role),
+        ['KETUA_WAKIL', 'WAKIL_KETUA', 'SEKJEN', 'SEKRETARIS_INTI'].includes(
+          m.role,
+        ),
       ),
   )
 

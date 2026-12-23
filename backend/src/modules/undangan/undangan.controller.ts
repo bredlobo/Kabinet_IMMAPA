@@ -57,7 +57,7 @@ export class UndanganController {
     })
   }
 
-  @Roles(Role.KETUA_WAKIL, Role.KADIV_KABINET, Role.DIVISI)
+  @Roles(Role.KETUA_WAKIL, Role.SEKJEN, Role.KADIV_KABINET, Role.DIVISI)
   @Post()
   async create(@CurrentUser() user: JwtUser, @Body() body: CreateUndanganDto) {
     assertEksternalOrKetua(user)
@@ -92,7 +92,7 @@ export class UndanganController {
     return created
   }
 
-  @Roles(Role.KETUA_WAKIL, Role.KADIV_KABINET, Role.DIVISI)
+  @Roles(Role.KETUA_WAKIL, Role.SEKJEN, Role.KADIV_KABINET, Role.DIVISI)
   @Patch(':id/status')
   async updateStatus(
     @CurrentUser() user: JwtUser,

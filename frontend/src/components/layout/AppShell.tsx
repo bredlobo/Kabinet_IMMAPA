@@ -187,7 +187,9 @@ export function AppShell() {
   ).length
   const userUnitIds = user.memberships.map((m) => m.unitId)
   const isKetuaOrSekretaris = user.memberships.some((m) =>
-    ['KETUA_WAKIL', 'WAKIL_KETUA', 'SEKRETARIS_INTI'].includes(m.role),
+    ['KETUA_WAKIL', 'WAKIL_KETUA', 'SEKJEN', 'SEKRETARIS_INTI'].includes(
+      m.role,
+    ),
   )
   const isKominfoOrKetua = user.memberships.some(
     (m) => m.unitId === '*' || m.unitId === 'kominfo',

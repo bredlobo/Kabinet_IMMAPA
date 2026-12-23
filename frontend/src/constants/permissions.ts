@@ -3,6 +3,7 @@ import type { Action, ProkerStatus, Role, SuratStatus } from '../types'
 export const ROLE_LABELS: Record<Role, string> = {
   KETUA_WAKIL: 'Ketua Umum',
   WAKIL_KETUA: 'Wakil Ketua Umum',
+  SEKJEN: 'Sekretaris Jendral',
   SEKRETARIS_INTI: 'Sekretaris Inti',
   BENDAHARA_INTI: 'Bendahara Inti',
   KADIV_KABINET: 'Ketua Divisi',
@@ -16,10 +17,11 @@ export const ROLE_LABELS: Record<Role, string> = {
 export const ROLE_PERMISSIONS: Record<Action, Role[]> = {
   'proker.add': ['KETUA_WAKIL', 'WAKIL_KETUA', 'SEKRETARIS_INTI'],
   'proker.status': ['KETUA_WAKIL', 'WAKIL_KETUA'],
-  'surat.approve': ['KETUA_WAKIL', 'WAKIL_KETUA', 'SEKRETARIS_INTI'],
+  'surat.approve': ['KETUA_WAKIL', 'WAKIL_KETUA', 'SEKJEN', 'SEKRETARIS_INTI'],
   'surat.submit': [
     'KETUA_WAKIL',
     'WAKIL_KETUA',
+    'SEKJEN',
     'SEKRETARIS_INTI',
     'KADIV_KABINET',
     'DIVISI',
@@ -28,10 +30,11 @@ export const ROLE_PERMISSIONS: Record<Action, Role[]> = {
     'WAKIL_CENDRAWAKU',
     'KADIV_CENDRAWAKU',
   ],
-  sekum: ['KETUA_WAKIL', 'WAKIL_KETUA', 'SEKRETARIS_INTI'],
+  sekum: ['KETUA_WAKIL', 'WAKIL_KETUA', 'SEKJEN', 'SEKRETARIS_INTI'],
   'finance.add': [
     'KETUA_WAKIL',
     'WAKIL_KETUA',
+    'SEKJEN',
     'BENDAHARA_INTI',
     'KADIV_KABINET',
     'DIVISI',
@@ -43,6 +46,7 @@ export const ROLE_PERMISSIONS: Record<Action, Role[]> = {
   'mom.add': [
     'KETUA_WAKIL',
     'WAKIL_KETUA',
+    'SEKJEN',
     'SEKRETARIS_INTI',
     'BENDAHARA_INTI',
     'KADIV_KABINET',
@@ -53,10 +57,11 @@ export const ROLE_PERMISSIONS: Record<Action, Role[]> = {
     'KADIV_CENDRAWAKU',
   ],
   'rapat.add': ['KETUA_WAKIL', 'WAKIL_KETUA'],
-  settings: ['KETUA_WAKIL', 'WAKIL_KETUA'],
+  settings: ['KETUA_WAKIL', 'WAKIL_KETUA', 'SEKJEN'],
   export: [
     'KETUA_WAKIL',
     'WAKIL_KETUA',
+    'SEKJEN',
     'SEKRETARIS_INTI',
     'BENDAHARA_INTI',
     'KADIV_KABINET',

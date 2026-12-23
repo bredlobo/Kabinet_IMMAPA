@@ -118,7 +118,9 @@ export function NomorSuratBar() {
   const canEditNomor = Boolean(
     !readOnly &&
       user?.memberships.some((m) =>
-        ['KETUA_WAKIL', 'WAKIL_KETUA', 'SEKRETARIS_INTI'].includes(m.role),
+        ['KETUA_WAKIL', 'WAKIL_KETUA', 'SEKJEN', 'SEKRETARIS_INTI'].includes(
+          m.role,
+        ),
       ),
   )
 

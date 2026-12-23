@@ -28,6 +28,7 @@ import { PrismaService } from '../../database/prisma.service'
 
 const JOBDESK_ROLES: Role[] = [
   Role.KETUA_WAKIL,
+  Role.SEKJEN,
   Role.KETUA_WAKIL_CENDRAWAKU,
   Role.KADIV_CENDRAWAKU,
   Role.CENDRAWAKU,

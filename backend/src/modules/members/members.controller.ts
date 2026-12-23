@@ -44,7 +44,10 @@ function assertCanManageTarget(
 ): void {
   if (
     actor.memberships.some(
-      (m) => m.role === Role.KETUA_WAKIL || m.role === Role.WAKIL_KETUA,
+      (m) =>
+        m.role === Role.KETUA_WAKIL ||
+        m.role === Role.WAKIL_KETUA ||
+        m.role === Role.SEKJEN,
     )
   ) {
     return
@@ -121,6 +124,7 @@ export class MembersController {
 
   @Roles(
     Role.KETUA_WAKIL,
+    Role.SEKJEN,
     Role.KADIV_KABINET,
     Role.KETUA_WAKIL_CENDRAWAKU,
     Role.KADIV_CENDRAWAKU,
@@ -177,6 +181,7 @@ export class MembersController {
 
   @Roles(
     Role.KETUA_WAKIL,
+    Role.SEKJEN,
     Role.KADIV_KABINET,
     Role.KETUA_WAKIL_CENDRAWAKU,
     Role.KADIV_CENDRAWAKU,
@@ -209,6 +214,7 @@ export class MembersController {
 
   @Roles(
     Role.KETUA_WAKIL,
+    Role.SEKJEN,
     Role.KADIV_KABINET,
     Role.KETUA_WAKIL_CENDRAWAKU,
     Role.KADIV_CENDRAWAKU,
@@ -245,7 +251,7 @@ export class MembersController {
     return { nim, tempPassword }
   }
 
-  @Roles(Role.KETUA_WAKIL)
+  @Roles(Role.KETUA_WAKIL, Role.SEKJEN)
   @Delete(':nim')
   async remove(@CurrentUser() actor: JwtUser, @Param('nim') nim: string) {
     if (actor.nim === nim) {

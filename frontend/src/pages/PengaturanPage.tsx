@@ -47,6 +47,7 @@ const ROLE_OPTIONS: Array<{ value: Role; label: string; defaultUnit: string }> =
     },
     { value: 'KETUA_WAKIL', label: 'Ketua Umum', defaultUnit: '*' },
     { value: 'WAKIL_KETUA', label: 'Wakil Ketua Umum', defaultUnit: '*' },
+    { value: 'SEKJEN', label: 'Sekretaris Jendral', defaultUnit: '*' },
   ]
 
 function MasterItemList({

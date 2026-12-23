@@ -43,7 +43,7 @@ export class MasterController {
     }
   }
 
-  @Roles(Role.KETUA_WAKIL, Role.SEKRETARIS_INTI)
+  @Roles(Role.KETUA_WAKIL, Role.SEKJEN, Role.SEKRETARIS_INTI)
   @Patch('counters')
   async updateCounters(
     @CurrentUser() user: JwtUser,
@@ -120,7 +120,7 @@ export class MasterController {
     return created
   }
 
-  @Roles(Role.KETUA_WAKIL, Role.SEKRETARIS_INTI, Role.BENDAHARA_INTI)
+  @Roles(Role.KETUA_WAKIL, Role.SEKJEN, Role.SEKRETARIS_INTI, Role.BENDAHARA_INTI)
   @Patch('items/:id/toggle')
   async toggleItem(@CurrentUser() user: JwtUser, @Param('id') id: string) {
     const item = await this.prisma.masterItem.findUniqueOrThrow({

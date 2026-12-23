@@ -89,7 +89,7 @@ async function main() {
     { nim: '103032500087', nama: 'Joachima Vedruna Monica Bunga Botha', unitId: 'kominfo', role: Role.KADIV_KABINET },
     { nim: '102022500215', nama: 'Syarinah Aina Purnamasari', unitId: 'bisnis', role: Role.KADIV_KABINET },
     { nim: '106012500069', nama: 'Venantia Gratia Tiararisni', unitId: 'senbud', role: Role.KADIV_KABINET },
-    { nim: '103022500034', nama: 'DJ Vallentino Manbait', unitId: 'sekretaris', role: Role.SEKRETARIS_INTI },
+    { nim: '103022500034', nama: 'DJ Vallentino Manbait', unitId: '*', role: Role.SEKJEN },
     { nim: '101052500041', nama: 'Yulita Lasamahu', unitId: 'sekretaris', role: Role.SEKRETARIS_INTI },
     { nim: '102022500341', nama: 'Shiva Reyhana Hamtra', unitId: 'bendahara', role: Role.BENDAHARA_INTI },
     { nim: '104022400195', nama: 'Filadelvia Costansa Leky', unitId: 'bendahara', role: Role.BENDAHARA_INTI },

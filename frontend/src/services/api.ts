@@ -299,6 +299,7 @@ export const api = {
     const roleLabel: Record<string, string> = {
       KETUA_WAKIL: 'Ketua Umum',
       WAKIL_KETUA: 'Wakil Ketua Umum',
+      SEKJEN: 'Sekretaris Jendral',
       SEKRETARIS_INTI: 'Sekretaris Inti',
       BENDAHARA_INTI: 'Bendahara Inti',
       CENDRAWAKU: 'Panitia Cendrawaku',

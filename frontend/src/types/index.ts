@@ -7,6 +7,7 @@ export type ProkerStatus =
 export type Role =
   | 'KETUA_WAKIL'
   | 'WAKIL_KETUA'
+  | 'SEKJEN'
   | 'SEKRETARIS_INTI'
   | 'BENDAHARA_INTI'
   | 'KADIV_KABINET'

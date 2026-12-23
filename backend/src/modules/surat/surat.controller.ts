@@ -56,6 +56,7 @@ export class SuratController {
 
   @Roles(
     Role.KETUA_WAKIL,
+    Role.SEKJEN,
     Role.SEKRETARIS_INTI,
     Role.KADIV_KABINET,
     Role.DIVISI,
@@ -108,7 +109,7 @@ export class SuratController {
     )
   }
 
-  @Roles(Role.KETUA_WAKIL, Role.SEKRETARIS_INTI)
+  @Roles(Role.KETUA_WAKIL, Role.SEKJEN, Role.SEKRETARIS_INTI)
   @Patch(':id/status')
   async updateStatus(
     @CurrentUser() user: JwtUser,
@@ -161,6 +162,7 @@ export class SuratController {
 
   @Roles(
     Role.KETUA_WAKIL,
+    Role.SEKJEN,
     Role.KADIV_KABINET,
     Role.DIVISI,
     Role.CENDRAWAKU,
@@ -202,7 +204,7 @@ export class SuratController {
     return updated
   }
 
-  @Roles(Role.KETUA_WAKIL, Role.SEKRETARIS_INTI)
+  @Roles(Role.KETUA_WAKIL, Role.SEKJEN, Role.SEKRETARIS_INTI)
   @Patch(':id/nomor')
   async updateNomor(
     @CurrentUser() user: JwtUser,
