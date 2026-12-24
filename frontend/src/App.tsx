@@ -10,6 +10,7 @@ import { KalenderPage } from './pages/KalenderPage'
 import { LoginPage } from './pages/LoginPage'
 import { MomDetailPage } from './pages/MomDetailPage'
 import { PengaturanPage } from './pages/PengaturanPage'
+import { ProkerDetailPage } from './pages/ProkerDetailPage'
 import { PublicPage } from './pages/PublicPage'
 import { UnitPage } from './pages/UnitPage'
 
@@ -30,6 +31,7 @@ export default function App() {
                   <Route path="kalender" element={<KalenderPage />} />
                   <Route path="arsip" element={<ArsipSuratMomPage />} />
                   <Route path="unit/:unitId" element={<UnitPage />} />
+                  <Route path="proker/:prokerId" element={<ProkerDetailPage />} />
                   <Route path="mom/:momId" element={<MomDetailPage />} />
                   <Route path="pengaturan" element={<PengaturanPage />} />
                 </Route>

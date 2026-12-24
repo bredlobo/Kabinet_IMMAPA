@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarDays, MapPin, Pencil, Plus, Trash2 } from 'lucide-react'
+import { CalendarDays, MapPin, Pencil, Plus, Trash2, Users } from 'lucide-react'
 import { Modal } from '../../components/ui'
 import {
   PROKER_STATUS_CLASS,
@@ -119,7 +120,12 @@ export function ProkerTable({ unitId }: ProkerTableProps) {
               key={proker.id}
               className="rounded-xl border border-white/10 bg-white/[0.03] p-3.5 space-y-2"
             >
-              <p className="font-semibold text-sm text-white">{proker.nama}</p>
+              <Link
+                to={`/app/proker/${proker.id}`}
+                className="font-semibold text-sm text-white hover:text-navy-200 underline-offset-4 hover:underline inline-flex items-center gap-1.5"
+              >
+                {proker.nama}
+              </Link>
               <div className="flex flex-wrap gap-3 text-xs text-white/60">
                 <span className="inline-flex items-center gap-1 num">
                   <CalendarDays size={13} className="text-navy-400" />
@@ -157,6 +163,14 @@ export function ProkerTable({ unitId }: ProkerTableProps) {
                     </span>
                   )}
                 </div>
+                <Link
+                  to={`/app/proker/${proker.id}`}
+                  aria-label={`Kepanitiaan ${proker.nama}`}
+                  className="btn-ghost !min-h-[38px] !px-2.5 text-xs"
+                >
+                  <Users size={14} />
+                  Panitia
+                </Link>
                 {canManageProker && (
                   <>
                     <button
@@ -192,14 +206,8 @@ export function ProkerTable({ unitId }: ProkerTableProps) {
                 <th className="py-3 px-3 rounded-l-lg">Nama Program</th>
                 <th className="py-3 px-3">Waktu</th>
                 <th className="py-3 px-3">Tempat</th>
-                <th
-                  className={`py-3 px-3 ${canManageProker ? '' : 'rounded-r-lg'}`}
-                >
-                  Status
-                </th>
-                {canManageProker && (
-                  <th className="py-3 px-3 rounded-r-lg text-right">Aksi</th>
-                )}
+                <th className="py-3 px-3">Status</th>
+                <th className="py-3 px-3 rounded-r-lg text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/10">
@@ -209,7 +217,12 @@ export function ProkerTable({ unitId }: ProkerTableProps) {
                   className="hover:bg-white/[0.04] transition-colors"
                 >
                   <td className="py-3 px-3 font-semibold text-white min-w-[200px]">
-                    {proker.nama}
+                    <Link
+                      to={`/app/proker/${proker.id}`}
+                      className="hover:text-navy-200 underline-offset-4 hover:underline"
+                    >
+                      {proker.nama}
+                    </Link>
                   </td>
                   <td className="py-3 px-3 num whitespace-nowrap text-white/70">
                     {formatProkerDate(proker)}
@@ -241,30 +254,39 @@ export function ProkerTable({ unitId }: ProkerTableProps) {
                       </span>
                     )}
                   </td>
-                  {canManageProker && (
-                    <td className="py-3 px-3 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setEditTarget(proker)}
-                          aria-label={`Edit ${proker.nama}`}
-                          className="btn-ghost !min-h-[34px] !px-2.5 text-xs"
-                        >
-                          <Pencil size={14} />
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTarget(proker)}
-                          aria-label={`Hapus ${proker.nama}`}
-                          className="btn-ghost !min-h-[34px] !px-2.5 text-xs !text-maroon-300 hover:!bg-maroon-500/20"
-                        >
-                          <Trash2 size={14} />
-                          Hapus
-                        </button>
-                      </div>
-                    </td>
-                  )}
+                  <td className="py-3 px-3 text-right whitespace-nowrap">
+                    <div className="inline-flex items-center gap-1.5">
+                      <Link
+                        to={`/app/proker/${proker.id}`}
+                        className="btn-ghost !min-h-[34px] !px-2.5 text-xs"
+                      >
+                        <Users size={14} />
+                        Panitia
+                      </Link>
+                      {canManageProker && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setEditTarget(proker)}
+                            aria-label={`Edit ${proker.nama}`}
+                            className="btn-ghost !min-h-[34px] !px-2.5 text-xs"
+                          >
+                            <Pencil size={14} />
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget(proker)}
+                            aria-label={`Hapus ${proker.nama}`}
+                            className="btn-ghost !min-h-[34px] !px-2.5 text-xs !text-maroon-300 hover:!bg-maroon-500/20"
+                          >
+                            <Trash2 size={14} />
+                            Hapus
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>

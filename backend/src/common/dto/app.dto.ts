@@ -105,6 +105,48 @@ export class UpdateProkerDto {
   status?: string
 }
 
+export class AddProkerPanitiaDto {
+  @IsIn(['Logistik', 'Acara', 'Sponsor', 'PDD'])
+  divisi: 'Logistik' | 'Acara' | 'Sponsor' | 'PDD'
+
+  @IsString()
+  @Matches(/^\d{8,15}$/, { message: 'NIM harus berupa 8–15 digit angka' })
+  nim: string
+
+  @IsString()
+  @IsNotEmpty({ message: 'Nama lengkap wajib diisi' })
+  nama: string
+
+  @IsOptional()
+  @IsIn(['Koordinator', 'Staf'])
+  jabatan?: 'Koordinator' | 'Staf'
+}
+
+export class CreateProkerJobdeskDto {
+  @IsIn(['Logistik', 'Acara', 'Sponsor', 'PDD'])
+  divisi: 'Logistik' | 'Acara' | 'Sponsor' | 'PDD'
+
+  @IsString()
+  @IsNotEmpty({ message: 'Judul job desk wajib diisi' })
+  judul: string
+
+  @IsOptional()
+  @IsString()
+  deskripsi?: string
+
+  @IsOptional()
+  @IsString()
+  pj?: string
+
+  @IsOptional()
+  @IsString()
+  tenggat?: string
+
+  @IsOptional()
+  @IsIn(['Belum Dikerjakan', 'Sedang Dikerjakan', 'Selesai'])
+  status?: 'Belum Dikerjakan' | 'Sedang Dikerjakan' | 'Selesai'
+}
+
 export class CreateSuratDto {
   @IsOptional()
   @IsString()

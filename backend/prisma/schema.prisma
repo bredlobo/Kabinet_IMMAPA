@@ -103,11 +103,49 @@ model Proker {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  period     Period      @relation(fields: [periodId], references: [id])
-  unit       Unit        @relation(fields: [unitId], references: [id])
+  period     Period          @relation(fields: [periodId], references: [id])
+  unit       Unit            @relation(fields: [unitId], references: [id])
   transaksis Transaksi[]
+  panitia    ProkerPanitia[]
+  jobdesks   ProkerJobdesk[]
 
   @@index([periodId, unitId])
+}
+
+model ProkerPanitia {
+  id            String   @id @default(cuid())
+  prokerId      String
+  divisi        String   // "Logistik" | "Acara" | "Sponsor" | "PDD"
+  userId        String?
+  nim           String
+  nama          String
+  jabatan       String   @default("Staf") // "Koordinator" | "Staf"
+  isTempAccount Boolean  @default(false)
+  by            String
+  createdAt     DateTime @default(now())
+
+  proker Proker @relation(fields: [prokerId], references: [id], onDelete: Cascade)
+
+  @@unique([prokerId, nim])
+  @@index([prokerId, divisi])
+}
+
+model ProkerJobdesk {
+  id        String   @id @default(cuid())
+  prokerId  String
+  divisi    String   // "Logistik" | "Acara" | "Sponsor" | "PDD"
+  judul     String
+  deskripsi String   @default("")
+  pj        String   @default("")
+  tenggat   String   @default("")
+  status    String   @default("Belum Dikerjakan")
+  by        String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  proker Proker @relation(fields: [prokerId], references: [id], onDelete: Cascade)
+
+  @@index([prokerId, divisi])
 }
 
 model Surat {

@@ -210,3 +210,34 @@ export interface CendrawakuJobdesk {
   status: JobdeskStatus
   by: string
 }
+
+export type ProkerDivisi = 'Logistik' | 'Acara' | 'Sponsor' | 'PDD'
+
+export interface ProkerPanitia {
+  id: string
+  prokerId: string
+  divisi: ProkerDivisi
+  userId?: string | null
+  nim: string
+  nama: string
+  jabatan: 'Koordinator' | 'Staf'
+  isTempAccount: boolean
+  by: string
+}
+
+export interface ProkerJobdesk {
+  id: string
+  prokerId: string
+  divisi: ProkerDivisi
+  judul: string
+  deskripsi: string
+  pj: string
+  tenggat: string
+  status: JobdeskStatus
+  by: string
+}
+
+export interface ProkerDetail extends Proker {
+  panitia: ProkerPanitia[]
+  jobdesks: ProkerJobdesk[]
+}

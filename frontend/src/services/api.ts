@@ -9,6 +9,10 @@ import type {
   PosterRequest,
   PosterStatus,
   Proker,
+  ProkerDetail,
+  ProkerDivisi,
+  ProkerJobdesk,
+  ProkerPanitia,
   ProkerStatus,
   Rapat,
   Role,
@@ -191,6 +195,76 @@ export const api = {
     return request<{ ok: boolean; id: string }>(`/proker/${id}`, {
       method: 'DELETE',
     })
+  },
+
+  getProkerDetail(id: string): Promise<ProkerDetail> {
+    return request<ProkerDetail>(`/proker/${id}/detail`)
+  },
+
+  addProkerPanitia(
+    prokerId: string,
+    payload: {
+      divisi: ProkerDivisi
+      nim: string
+      nama: string
+      jabatan: 'Koordinator' | 'Staf'
+    },
+  ): Promise<ProkerPanitia & { tempPassword?: string }> {
+    return request<ProkerPanitia & { tempPassword?: string }>(
+      `/proker/${prokerId}/panitia`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    )
+  },
+
+  removeProkerPanitia(
+    prokerId: string,
+    panitiaId: string,
+  ): Promise<{ ok: boolean; id: string }> {
+    return request<{ ok: boolean; id: string }>(
+      `/proker/${prokerId}/panitia/${panitiaId}`,
+      { method: 'DELETE' },
+    )
+  },
+
+  addProkerJobdesk(
+    prokerId: string,
+    payload: {
+      divisi: ProkerDivisi
+      judul: string
+      deskripsi?: string
+      pj?: string
+      tenggat?: string
+      status?: JobdeskStatus
+    },
+  ): Promise<ProkerJobdesk> {
+    return request<ProkerJobdesk>(`/proker/${prokerId}/jobdesk`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  updateProkerJobdeskStatus(
+    prokerId: string,
+    jobdeskId: string,
+    status: JobdeskStatus,
+  ): Promise<ProkerJobdesk> {
+    return request<ProkerJobdesk>(`/proker/${prokerId}/jobdesk/${jobdeskId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    })
+  },
+
+  removeProkerJobdesk(
+    prokerId: string,
+    jobdeskId: string,
+  ): Promise<{ ok: boolean; id: string }> {
+    return request<{ ok: boolean; id: string }>(
+      `/proker/${prokerId}/jobdesk/${jobdeskId}`,
+      { method: 'DELETE' },
+    )
   },
 
   // ===== SURAT =====
