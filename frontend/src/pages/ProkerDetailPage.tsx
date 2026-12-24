@@ -25,6 +25,7 @@ import { useAuth } from '../context/AuthContext'
 import { useStore } from '../context/StoreContext'
 import { useToast } from '../context/ToastContext'
 import { units } from '../data/mock'
+import { MomPanel } from '../features/mom/MomPanel'
 import { api } from '../services/api'
 import type { JobdeskStatus, ProkerDivisi } from '../types'
 import { formatProkerDate } from '../utils/format'
@@ -609,6 +610,9 @@ export function ProkerDetailPage() {
           </div>
         )}
       </div>
+
+      {/* PANEL 3: MOM / NOTULENSI RAPAT PROKER */}
+      <MomPanel unitId={proker.unitId} allowCreate={canEditJobdesk} />
 
       {/* Modal Tambah Anggota Divisi Proker */}
       {addMemberOpen && (

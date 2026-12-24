@@ -31,6 +31,22 @@ const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'
 export class MomController {
   constructor(private readonly prisma: PrismaService) {}
 
+  private async assertMomAccess(user: JwtUser, unitId: string): Promise<void> {
+    try {
+      assertUnitAccess(user, unitId)
+      return
+    } catch {
+      const isPanitiaInUnit = await this.prisma.prokerPanitia.findFirst({
+        where: {
+          nim: user.nim,
+          proker: { unitId, status: { not: 'Selesai' } },
+        },
+      })
+      if (isPanitiaInUnit) return
+      assertUnitAccess(user, unitId)
+    }
+  }
+
   @Get()
   list(
     @Query('period') period = '2027',
@@ -65,7 +81,7 @@ export class MomController {
   async create(@CurrentUser() user: JwtUser, @Body() body: CreateMomDto) {
     const periodId = body.periodId || '2027'
     const unitId = body.unitId || 'sekretaris'
-    assertUnitAccess(user, unitId)
+    await this.assertMomAccess(user, unitId)
     await assertActivePeriod(this.prisma, periodId)
 
     return this.prisma.$transaction(
@@ -123,7 +139,7 @@ export class MomController {
     const existing = await this.prisma.mom.findUnique({ where: { id } })
     if (!existing) throw new NotFoundException('MOM tidak ditemukan')
 
-    assertUnitAccess(user, existing.unitId)
+    await this.assertMomAccess(user, existing.unitId)
     await assertActivePeriod(this.prisma, existing.periodId)
 
     return this.prisma.$transaction(async (tx) => {
