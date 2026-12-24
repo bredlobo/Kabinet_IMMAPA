@@ -3,6 +3,7 @@ import { Role } from '@prisma/client'
 import { Roles } from '../../common/decorators/roles.decorator'
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard'
 import { RolesGuard } from '../../common/guards/roles.guard'
+import { resolvePeriodId } from '../../common/utils/security.utils'
 import { PrismaService } from '../../database/prisma.service'
 
 // Append-only ActivityLog: hanya menyediakan GET (tidak ada endpoint UPDATE / DELETE)
@@ -12,18 +13,19 @@ export class ActivityLogController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Get()
-  list(
-    @Query('period') period = '2027',
+  async list(
+    @Query('period') period?: string,
     @Query('modul') modul?: string,
     @Query('page') pageRaw = '1',
     @Query('limit') limitRaw = '50',
   ) {
+    const periodId = await resolvePeriodId(this.prisma, period)
     const page = Math.max(1, parseInt(pageRaw, 10) || 1)
     const limit = Math.min(100, Math.max(1, parseInt(limitRaw, 10) || 50))
 
     return this.prisma.activityLog.findMany({
       where: {
-        periodId: period,
+        periodId,
         ...(modul ? { modul } : {}),
       },
       orderBy: { createdAt: 'desc' },
@@ -35,13 +37,14 @@ export class ActivityLogController {
   // Dashboard deteksi anomali keamanan & operasional (khusus Ketua/Wakil & Sekretaris Inti)
   @Roles(Role.KETUA_WAKIL, Role.SEKJEN, Role.SEKRETARIS_INTI)
   @Get('anomalies')
-  async anomalies(@Query('period') period = '2027') {
+  async anomalies(@Query('period') period?: string) {
+    const periodId = await resolvePeriodId(this.prisma, period)
     const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000)
 
     const [failedLogins, recentWrites, highValueTrx] = await Promise.all([
       this.prisma.activityLog.findMany({
         where: {
-          periodId: period,
+          periodId,
           modul: 'Security',
           createdAt: { gte: since24h },
         },
@@ -51,14 +54,15 @@ export class ActivityLogController {
       this.prisma.activityLog.groupBy({
         by: ['by'],
         where: {
-          periodId: period,
+          periodId,
           createdAt: { gte: since24h },
         },
         _count: { id: true },
       }),
       this.prisma.transaksi.findMany({
         where: {
-          periodId: period,
+          periodId,
+          dibatalkan: false,
           nominal: { gte: 5_000_000 },
         },
         orderBy: { createdAt: 'desc' },

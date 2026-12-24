@@ -31,7 +31,10 @@ import {
 } from '../../common/dto/app.dto'
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard'
 import { RolesGuard } from '../../common/guards/roles.guard'
-import { assertActivePeriod } from '../../common/utils/security.utils'
+import {
+  assertActivePeriod,
+  resolvePeriodId,
+} from '../../common/utils/security.utils'
 import { BCRYPT_COST } from '../../config/env.validation'
 import { PrismaService } from '../../database/prisma.service'
 
@@ -136,14 +139,15 @@ export class ProkerController {
 
   // Publik: dapat diakses tanpa login untuk halaman awal (/), dengan pagination wajib
   @Get()
-  list(
-    @Query('period') period = '2027',
+  async list(
+    @Query('period') period?: string,
     @Query('page') page = '1',
     @Query('limit') limit = '50',
   ) {
+    const periodId = await resolvePeriodId(this.prisma, period)
     const { skip, take } = parsePagination(page, limit)
     return this.prisma.proker.findMany({
-      where: { periodId: period },
+      where: { periodId },
       orderBy: [{ mulai: 'asc' }, { createdAt: 'desc' }],
       skip,
       take,
@@ -168,7 +172,7 @@ export class ProkerController {
   @Roles(Role.KETUA_WAKIL, Role.SEKRETARIS_INTI)
   @Post()
   async create(@CurrentUser() user: JwtUser, @Body() body: CreateProkerDto) {
-    const periodId = body.periodId || '2027'
+    const periodId = await resolvePeriodId(this.prisma, body.periodId)
     await assertActivePeriod(this.prisma, periodId)
     const created = await this.prisma.proker.create({
       data: {
@@ -195,7 +199,7 @@ export class ProkerController {
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.KETUA_WAKIL)
+  @Roles(Role.KETUA_WAKIL, Role.KADIV_KABINET, Role.KETUA_WAKIL_CENDRAWAKU)
   @Patch(':id/status')
   async setStatus(
     @CurrentUser() user: JwtUser,
@@ -204,6 +208,22 @@ export class ProkerController {
   ) {
     const before = await this.prisma.proker.findUnique({ where: { id } })
     if (!before) throw new NotFoundException('Program kerja tidak ditemukan')
+
+    const canChangeStatus = user.memberships.some(
+      (m) =>
+        m.role === Role.KETUA_WAKIL ||
+        m.role === Role.WAKIL_KETUA ||
+        (m.role === Role.KADIV_KABINET && m.unitId === before.unitId) ||
+        ((m.role === Role.KETUA_WAKIL_CENDRAWAKU ||
+          m.role === Role.WAKIL_CENDRAWAKU) &&
+          before.unitId === 'cendrawaku'),
+    )
+    if (!canChangeStatus) {
+      throw new ForbiddenException(
+        'Anda hanya dapat mengubah status program kerja milik divisi Anda sendiri',
+      )
+    }
+
     await assertActivePeriod(this.prisma, before.periodId)
 
     return this.prisma.$transaction(async (tx) => {

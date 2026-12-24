@@ -2,10 +2,13 @@ import { units } from '../data/mock'
 import type {
   ActivityLog,
   CendrawakuJobdesk,
+  ImportMemberRowInput,
+  ImportMembersResult,
   JobdeskStatus,
   MasterItem,
   Member,
   Mom,
+  Period,
   PosterRequest,
   PosterStatus,
   Proker,
@@ -27,6 +30,15 @@ import type {
 const API_BASE =
   (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ||
   'http://localhost:3000/api'
+
+const API_ORIGIN = API_BASE.replace(/\/api$/, '')
+
+export function resolveApiFileUrl(fileUrl: string): string {
+  if (/^https?:\/\//i.test(fileUrl)) return fileUrl
+  if (fileUrl.startsWith('/api/')) return `${API_ORIGIN}${fileUrl}`
+  if (fileUrl.startsWith('/')) return `${API_BASE}${fileUrl}`
+  return `${API_BASE}/${fileUrl}`
+}
 
 const TOKEN_KEY = 'immapa_access_token'
 const REFRESH_KEY = 'immapa_refresh_token'
@@ -136,6 +148,31 @@ export interface RawActivityLog {
   createdAt: string
 }
 
+export interface KeuanganSummary {
+  periodId: string
+  unitId: string | null
+  totalTransaksi: number
+  totalMasuk: number
+  totalKeluar: number
+  saldo: number
+  byProker: Record<string, { masuk: number; keluar: number; sisa: number }>
+}
+
+async function fetchAllPages<T>(
+  buildUrl: (page: number, limit: number) => string,
+  limit = 100,
+): Promise<T[]> {
+  const all: T[] = []
+  let page = 1
+  while (true) {
+    const batch = await request<T[]>(buildUrl(page, limit))
+    all.push(...batch)
+    if (batch.length < limit || page >= 50) break
+    page++
+  }
+  return all
+}
+
 export const api = {
   // ===== AUTH =====
   async login(nim: string, password: string): Promise<User> {
@@ -164,7 +201,10 @@ export const api = {
 
   // ===== PROKER =====
   listProker(period: string): Promise<Proker[]> {
-    return request<Proker[]>(`/proker?period=${encodeURIComponent(period)}`)
+    return fetchAllPages<Proker>(
+      (page, limit) =>
+        `/proker?period=${encodeURIComponent(period)}&page=${page}&limit=${limit}`,
+    )
   },
 
   addProker(payload: Omit<Proker, 'id'> & { periodId?: string }): Promise<Proker> {
@@ -269,7 +309,10 @@ export const api = {
 
   // ===== SURAT =====
   listSurat(period: string): Promise<Surat[]> {
-    return request<Surat[]>(`/surat?period=${encodeURIComponent(period)}`)
+    return fetchAllPages<Surat>(
+      (page, limit) =>
+        `/surat?period=${encodeURIComponent(period)}&page=${page}&limit=${limit}`,
+    )
   },
 
   addSurat(
@@ -312,9 +355,28 @@ export const api = {
     })
   },
 
+  updateSurat(
+    id: string,
+    payload: Partial<Pick<Surat, 'jenis' | 'perihal' | 'tujuan' | 'ket'>>,
+  ): Promise<Surat> {
+    return request<Surat>(`/surat/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  deleteSurat(id: string): Promise<{ ok: boolean; id: string }> {
+    return request<{ ok: boolean; id: string }>(`/surat/${id}`, {
+      method: 'DELETE',
+    })
+  },
+
   // ===== MOM =====
   listMom(period: string): Promise<Mom[]> {
-    return request<Mom[]>(`/mom?period=${encodeURIComponent(period)}`)
+    return fetchAllPages<Mom>(
+      (page, limit) =>
+        `/mom?period=${encodeURIComponent(period)}&page=${page}&limit=${limit}`,
+    )
   },
 
   addMom(payload: {
@@ -334,15 +396,51 @@ export const api = {
   },
 
   updateMom(id: string, patch: Partial<Mom>): Promise<Mom> {
+    const sanitizedPatch: Record<string, unknown> = {}
+    if (patch.nomor !== undefined) sanitizedPatch.nomor = patch.nomor
+    if (patch.tempat !== undefined) sanitizedPatch.tempat = patch.tempat
+    if (patch.hadir !== undefined) sanitizedPatch.hadir = patch.hadir
+    if (patch.izin !== undefined) sanitizedPatch.izin = patch.izin
+    if (patch.tanpaKeterangan !== undefined)
+      sanitizedPatch.tanpaKeterangan = patch.tanpaKeterangan
+    if (patch.agenda !== undefined) sanitizedPatch.agenda = patch.agenda
+    if (patch.agendaItems !== undefined)
+      sanitizedPatch.agendaItems = patch.agendaItems
+    if (patch.bahas !== undefined) sanitizedPatch.bahas = patch.bahas
+    if (patch.putusan !== undefined) sanitizedPatch.putusan = patch.putusan
+    if (patch.tasks !== undefined) {
+      sanitizedPatch.tasks = patch.tasks.map((t) => ({
+        nama: t.nama,
+        pj: t.pj,
+        tenggat: t.tenggat,
+        selesai: Boolean(t.selesai),
+      }))
+    }
     return request<Mom>(`/mom/${id}`, {
       method: 'PATCH',
-      body: JSON.stringify(patch),
+      body: JSON.stringify(sanitizedPatch),
+    })
+  },
+
+  toggleMomTask(taskId: string) {
+    return request<{ id: string; selesai: boolean }>(
+      `/mom/tasks/${taskId}/toggle`,
+      { method: 'PATCH' },
+    )
+  },
+
+  deleteMom(id: string): Promise<{ ok: boolean; id: string }> {
+    return request<{ ok: boolean; id: string }>(`/mom/${id}`, {
+      method: 'DELETE',
     })
   },
 
   // ===== RAPAT =====
   listRapat(period: string): Promise<Rapat[]> {
-    return request<Rapat[]>(`/rapat?period=${encodeURIComponent(period)}`)
+    return fetchAllPages<Rapat>(
+      (page, limit) =>
+        `/rapat?period=${encodeURIComponent(period)}&page=${page}&limit=${limit}`,
+    )
   },
 
   addRapat(payload: Omit<Rapat, 'id'> & { periodId?: string }): Promise<Rapat> {
@@ -352,11 +450,37 @@ export const api = {
     })
   },
 
+  updateRapat(
+    id: string,
+    payload: Partial<Omit<Rapat, 'id'>>,
+  ): Promise<Rapat> {
+    return request<Rapat>(`/rapat/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  deleteRapat(id: string): Promise<{ ok: boolean; id: string }> {
+    return request<{ ok: boolean; id: string }>(`/rapat/${id}`, {
+      method: 'DELETE',
+    })
+  },
+
   // ===== KEUANGAN =====
   listKeuangan(period: string): Promise<Transaksi[]> {
-    return request<Transaksi[]>(
-      `/keuangan?period=${encodeURIComponent(period)}`,
+    return fetchAllPages<Transaksi>(
+      (page, limit) =>
+        `/keuangan?period=${encodeURIComponent(period)}&page=${page}&limit=${limit}`,
     )
+  },
+
+  getKeuanganSummary(
+    period: string,
+    unitId?: string,
+  ): Promise<KeuanganSummary> {
+    const qs = new URLSearchParams({ period })
+    if (unitId) qs.set('unitId', unitId)
+    return request<KeuanganSummary>(`/keuangan/summary?${qs.toString()}`)
   },
 
   addTrx(
@@ -365,6 +489,25 @@ export const api = {
     return request<Transaksi>('/keuangan', {
       method: 'POST',
       body: JSON.stringify(payload),
+    })
+  },
+
+  updateTrx(
+    id: string,
+    payload: Partial<
+      Pick<Transaksi, 'prokerId' | 'tipe' | 'sumber' | 'tgl' | 'nominal' | 'ket' | 'nota'>
+    >,
+  ): Promise<Transaksi> {
+    return request<Transaksi>(`/keuangan/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  cancelTrx(id: string, alasanBatal: string): Promise<Transaksi> {
+    return request<Transaksi>(`/keuangan/${id}/cancel`, {
+      method: 'PATCH',
+      body: JSON.stringify({ alasanBatal }),
     })
   },
 
@@ -463,7 +606,55 @@ export const api = {
     })
   },
 
-  // ===== MASTER & COUNTERS =====
+  importMembers(rows: ImportMemberRowInput[]): Promise<ImportMembersResult> {
+    return request<ImportMembersResult>('/members/import', {
+      method: 'POST',
+      body: JSON.stringify({ rows }),
+    })
+  },
+
+  updateMember(
+    nim: string,
+    payload: { nama?: string; role: Role; unitId: string },
+  ) {
+    return request<{
+      nim: string
+      nama: string
+      aktif: boolean
+      memberships: Array<{ unitId: string; role: Role }>
+    }>(`/members/${nim}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  // ===== MASTER, PERIODS & COUNTERS =====
+  listPeriods(): Promise<Period[]> {
+    return request<Period[]>('/master/periods')
+  },
+
+  getActivePeriod(): Promise<Period | null> {
+    return request<Period | null>('/master/periods/active')
+  },
+
+  closePeriod(payload: {
+    newPeriodId: string
+    newPeriodLabel: string
+    confirmationText: string
+    adminNim: string
+    adminNama: string
+    adminPassword?: string
+  }) {
+    return request<{
+      archivedPeriodIds: string[]
+      newPeriod: Period
+      deactivatedUsersCount: number
+      admin: { nim: string; nama: string; mustChangePassword: boolean }
+    }>('/master/periods/close', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
   getCounters(period: string) {
     return request<{
       periodId: string
@@ -509,8 +700,9 @@ export const api = {
 
   // ===== POSTER REQUEST (KE KOMINFO) =====
   listPoster(period: string): Promise<PosterRequest[]> {
-    return request<PosterRequest[]>(
-      `/poster?period=${encodeURIComponent(period)}`,
+    return fetchAllPages<PosterRequest>(
+      (page, limit) =>
+        `/poster?period=${encodeURIComponent(period)}&page=${page}&limit=${limit}`,
     )
   },
 
@@ -536,10 +728,27 @@ export const api = {
     })
   },
 
+  updatePoster(
+    id: string,
+    payload: Partial<Omit<PosterRequest, 'id' | 'unitId' | 'status' | 'tgl' | 'by'>>,
+  ): Promise<PosterRequest> {
+    return request<PosterRequest>(`/poster/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  deletePoster(id: string): Promise<{ ok: boolean; id: string }> {
+    return request<{ ok: boolean; id: string }>(`/poster/${id}`, {
+      method: 'DELETE',
+    })
+  },
+
   // ===== UNDANGAN EKSTERNAL =====
   listUndangan(period: string): Promise<UndanganEksternal[]> {
-    return request<UndanganEksternal[]>(
-      `/undangan?period=${encodeURIComponent(period)}`,
+    return fetchAllPages<UndanganEksternal>(
+      (page, limit) =>
+        `/undangan?period=${encodeURIComponent(period)}&page=${page}&limit=${limit}`,
     )
   },
 
@@ -563,10 +772,37 @@ export const api = {
     })
   },
 
+  setUndanganPublikasiIg(
+    id: string,
+    publikasiIg: boolean,
+  ): Promise<UndanganEksternal> {
+    return request<UndanganEksternal>(`/undangan/${id}/publikasi-ig`, {
+      method: 'PATCH',
+      body: JSON.stringify({ publikasiIg }),
+    })
+  },
+
+  updateUndangan(
+    id: string,
+    payload: Partial<Omit<UndanganEksternal, 'id' | 'by'>>,
+  ): Promise<UndanganEksternal> {
+    return request<UndanganEksternal>(`/undangan/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  deleteUndangan(id: string): Promise<{ ok: boolean; id: string }> {
+    return request<{ ok: boolean; id: string }>(`/undangan/${id}`, {
+      method: 'DELETE',
+    })
+  },
+
   // ===== JOB DESK CENDRAWAKU =====
   listJobdesk(period: string): Promise<CendrawakuJobdesk[]> {
-    return request<CendrawakuJobdesk[]>(
-      `/jobdesk?period=${encodeURIComponent(period)}`,
+    return fetchAllPages<CendrawakuJobdesk>(
+      (page, limit) =>
+        `/jobdesk?period=${encodeURIComponent(period)}&page=${page}&limit=${limit}`,
     )
   },
 
@@ -593,6 +829,94 @@ export const api = {
     return request<{ ok: boolean; id: string }>(`/jobdesk/${id}`, {
       method: 'DELETE',
     })
+  },
+
+  // ===== FILES (UPLOAD & AUTH DOWNLOAD/PREVIEW) =====
+  async uploadFile(file: File): Promise<{
+    fileName: string
+    storedName: string
+    fileUrl: string
+    mimeType?: string
+    size: number
+  }> {
+    const send = async (token: string | null) => {
+      const formData = new FormData()
+      formData.append('file', file)
+      return fetch(`${API_BASE}/files/upload`, {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        body: formData,
+      })
+    }
+
+    let res = await send(getToken())
+    if (res.status === 401 && (await tryRefreshAccessToken())) {
+      res = await send(getToken())
+    }
+
+    if (!res.ok) {
+      let message = `Gagal mengunggah file (${res.status})`
+      try {
+        const errBody = await res.json()
+        if (errBody?.message) {
+          message = Array.isArray(errBody.message)
+            ? errBody.message.join(', ')
+            : errBody.message
+        }
+      } catch {
+        // ignore JSON parse error
+      }
+      throw new Error(message)
+    }
+
+    return res.json()
+  },
+
+  async fetchAuthenticatedBlob(fileUrl: string): Promise<Blob> {
+    const url = resolveApiFileUrl(fileUrl)
+    const send = (token: string | null) =>
+      fetch(url, {
+        method: 'GET',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      })
+
+    let res = await send(getToken())
+    if (res.status === 401 && (await tryRefreshAccessToken())) {
+      res = await send(getToken())
+    }
+
+    if (!res.ok) {
+      let message = `Gagal memuat file (${res.status})`
+      try {
+        const errBody = await res.json()
+        if (errBody?.message) message = String(errBody.message)
+      } catch {
+        // ignore
+      }
+      throw new Error(message)
+    }
+
+    return res.blob()
+  },
+
+  async fetchAuthenticatedBlobUrl(fileUrl: string): Promise<string> {
+    const blob = await this.fetchAuthenticatedBlob(fileUrl)
+    return URL.createObjectURL(blob)
+  },
+
+  async downloadAuthenticatedFile(
+    fileUrl: string,
+    fileName?: string,
+  ): Promise<void> {
+    const blob = await this.fetchAuthenticatedBlob(fileUrl)
+    const blobUrl = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = blobUrl
+    a.download = fileName || fileUrl.split('/').pop() || 'file'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 1500)
   },
 
   // ===== ACTIVITY LOG =====

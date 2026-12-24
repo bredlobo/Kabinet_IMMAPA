@@ -1,13 +1,18 @@
 import { useState, type ChangeEvent } from 'react'
 import { Field, Modal } from '../../components/ui'
 import { useStore } from '../../context/StoreContext'
-import type { Proker } from '../../types'
+import { useToast } from '../../context/ToastContext'
+import { api } from '../../services/api'
+import type { Proker, Transaksi } from '../../types'
 import { compressImage, type CompressedImage } from '../../utils/image'
+
+const MAX_INT_NOMINAL = 2_147_483_647
 
 interface TransaksiFormModalProps {
   unitId: string
   prokers: Proker[]
   by: string
+  initial?: Transaksi
   onClose: () => void
 }
 
@@ -15,9 +20,14 @@ export function TransaksiFormModal({
   unitId,
   prokers,
   by,
+  initial,
   onClose,
 }: TransaksiFormModalProps) {
   const store = useStore()
+  const { notify } = useToast()
+  const [saving, setSaving] = useState(false)
+  const [uploadError, setUploadError] = useState('')
+  const isEdit = Boolean(initial)
 
   const activeSumberList = store.sumber.filter((x) => x.aktif)
 
@@ -26,19 +36,31 @@ export function TransaksiFormModal({
     unitId === 'cendrawaku-bendahara' ||
     unitId === 'cendrawaku-danus'
 
+  const initialSumberInList =
+    initial?.sumber && activeSumberList.some((x) => x.nama === initial.sumber)
+
   const [form, setForm] = useState({
-    tipe: (unitId === 'cendrawaku-danus' ? 'Masuk' : 'Keluar') as
+    tipe: (initial?.tipe ||
+      (unitId === 'cendrawaku-danus' ? 'Masuk' : 'Keluar')) as
       | 'Masuk'
       | 'Keluar',
-    sumber: activeSumberList[0]?.nama || '__LAINNYA__',
-    tgl: '',
-    nominal: '',
-    ket: '',
-    prokerId: prokers[0]?.id || '',
+    sumber: initial
+      ? initial.sumber
+        ? initialSumberInList
+          ? initial.sumber
+          : '__LAINNYA__'
+        : activeSumberList[0]?.nama || '__LAINNYA__'
+      : activeSumberList[0]?.nama || '__LAINNYA__',
+    tgl: initial?.tgl || '',
+    nominal: initial ? String(initial.nominal) : '',
+    ket: initial?.ket || '',
+    prokerId: initial?.prokerId || prokers[0]?.id || '',
   })
   const [image, setImage] = useState<CompressedImage | null>(null)
   const [submitted, setSubmitted] = useState(false)
-  const [customSumber, setCustomSumber] = useState('')
+  const [customSumber, setCustomSumber] = useState(
+    initial?.sumber && !initialSumberInList ? initial.sumber : '',
+  )
 
   const errors: Partial<
     Record<'sumber' | 'tgl' | 'nominal' | 'ket' | 'nota', string>
@@ -51,18 +73,23 @@ export function TransaksiFormModal({
     errors.sumber = 'Tulis sumber dana lainnya terlebih dahulu'
   }
   if (!form.tgl) errors.tgl = 'Tanggal wajib'
-  if (!(Number(form.nominal) > 0)) errors.nominal = 'Nominal harus lebih dari 0'
+  const parsedNominal = Number(form.nominal)
+  if (!Number.isInteger(parsedNominal) || parsedNominal <= 0) {
+    errors.nominal = 'Nominal harus bilangan bulat lebih dari 0'
+  } else if (parsedNominal > MAX_INT_NOMINAL) {
+    errors.nominal = 'Nominal maksimal Rp 2.147.483.647'
+  }
   if (!form.ket.trim()) errors.ket = 'Keterangan wajib diisi'
-  if (!image) errors.nota = 'Foto nota wajib diunggah'
+  if (!isEdit && !image) errors.nota = 'Foto nota wajib diunggah'
 
   const updateField =
     (key: keyof typeof form) =>
     (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
       setForm((prev) => ({ ...prev, [key]: e.target.value }))
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     setSubmitted(true)
-    if (Object.keys(errors).length > 0 || !image) return
+    if (Object.keys(errors).length > 0 || (!isEdit && !image)) return
 
     const finalSumber =
       form.tipe === 'Masuk'
@@ -71,24 +98,60 @@ export function TransaksiFormModal({
           : form.sumber
         : ''
 
-    store.addTrx(
-      {
-        unitId,
-        prokerId: isKasUnit ? '' : form.prokerId,
-        tipe: form.tipe,
-        sumber: finalSumber,
-        tgl: form.tgl,
-        nominal: Number(form.nominal),
-        ket: form.ket,
-        nota: image.url,
-      },
-      by,
-    )
-    onClose()
+    setSaving(true)
+    setUploadError('')
+    try {
+      const notaUrl = image
+        ? (await api.uploadFile(image.file)).fileUrl
+        : initial!.nota
+
+      if (initial) {
+        await store.updateTrx(
+          initial.id,
+          {
+            prokerId: isKasUnit ? '' : form.prokerId,
+            tipe: form.tipe,
+            sumber: finalSumber,
+            tgl: form.tgl,
+            nominal: parsedNominal,
+            ket: form.ket,
+            nota: notaUrl,
+          },
+          by,
+        )
+        notify('Transaksi berhasil diperbarui', 'success')
+      } else {
+        await store.addTrx(
+          {
+            unitId,
+            prokerId: isKasUnit ? '' : form.prokerId,
+            tipe: form.tipe,
+            sumber: finalSumber,
+            tgl: form.tgl,
+            nominal: parsedNominal,
+            ket: form.ket,
+            nota: notaUrl,
+          },
+          by,
+        )
+        notify('Transaksi & foto nota berhasil disimpan', 'success')
+      }
+      onClose()
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Gagal mengunggah foto nota'
+      setUploadError(msg)
+      notify(msg, 'error')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
-    <Modal title="Catat Transaksi" onClose={onClose}>
+    <Modal
+      title={isEdit ? 'Edit Transaksi' : 'Catat Transaksi'}
+      onClose={onClose}
+    >
       <Field label="Tipe">
         <select
           className="input"
@@ -182,7 +245,7 @@ export function TransaksiFormModal({
       {image && (
         <div>
           <img
-            src={image.url}
+            src={image.previewUrl}
             alt="Pratinjau nota"
             className="max-h-40 rounded-xl"
           />
@@ -193,14 +256,20 @@ export function TransaksiFormModal({
         </div>
       )}
 
+      {uploadError && (
+        <p role="alert" className="text-maroon-300 font-semibold text-xs mt-2">
+          {uploadError}
+        </p>
+      )}
+
       {submitted && Object.keys(errors).length > 0 && (
         <p role="alert" className="text-accent font-semibold text-sm mt-2">
           Lengkapi {Object.keys(errors).length} isian yang wajib.
         </p>
       )}
 
-      <button className="btn w-full mt-3" onClick={handleSubmit}>
-        Simpan
+      <button disabled={saving} className="btn w-full mt-3" onClick={handleSubmit}>
+        {saving ? 'Mengunggah Nota & Menyimpan...' : 'Simpan'}
       </button>
     </Modal>
   )

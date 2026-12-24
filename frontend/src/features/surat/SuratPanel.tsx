@@ -1,9 +1,11 @@
 import { useState } from 'react'
-import { Download, Plus } from 'lucide-react'
-import { Badge, Tabs } from '../../components/ui'
+import { Download, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Badge, Field, Modal, Tabs } from '../../components/ui'
 import { SURAT_STATUS_LIST } from '../../constants/permissions'
 import { useAuth } from '../../context/AuthContext'
 import { useStore } from '../../context/StoreContext'
+import { useToast } from '../../context/ToastContext'
+import { api } from '../../services/api'
 import type { Surat } from '../../types'
 import { SuratDivisiModal } from './SuratDivisiModal'
 import { SuratFormModal } from './SuratFormModal'
@@ -14,15 +16,46 @@ interface SuratPanelProps {
 }
 
 export function SuratPanel({ unitId }: SuratPanelProps) {
-  const { can } = useAuth()
+  const { can, user, readOnly } = useAuth()
   const store = useStore()
+  const { notify } = useToast()
 
   const isSekretarisView = unitId === 'sekretaris'
 
   const [formOpen, setFormOpen] = useState(false)
   const [selected, setSelected] = useState<Surat | null>(null)
+  const [editingSurat, setEditingSurat] = useState<Surat | null>(null)
+  const [editForm, setEditForm] = useState({
+    jenis: '',
+    perihal: '',
+    tujuan: '',
+    ket: '',
+  })
+  const [savingEdit, setSavingEdit] = useState(false)
   const [activeTab, setActiveTab] = useState('Buku Agenda')
   const [statusFilter, setStatusFilter] = useState('')
+
+  const isPrivileged = Boolean(
+    user?.memberships.some(
+      (m) => m.unitId === '*' || m.role === 'SEKRETARIS_INTI',
+    ),
+  )
+
+  const canModifySurat = (item: Surat) => {
+    if (readOnly || !user) return false
+    if (item.status === 'Selesai' && !isPrivileged) return false
+    return can('surat.submit', item.unitId) || isPrivileged
+  }
+
+  const openEditSurat = (item: Surat) => {
+    setEditingSurat(item)
+    setEditForm({
+      jenis: item.jenis,
+      perihal: item.perihal,
+      tujuan: item.tujuan,
+      ket: item.ket || '',
+    })
+  }
 
   const filtered = store.surat.filter(
     (item) =>
@@ -40,13 +73,17 @@ export function SuratPanel({ unitId }: SuratPanelProps) {
     return status
   }
 
-  const handleDownloadSurat = (item: Surat) => {
+  const handleDownloadSurat = async (item: Surat) => {
     const filename = item.fileName || item.pdf || `${item.perihal}.txt`
     if (item.fileUrl) {
-      const a = document.createElement('a')
-      a.href = item.fileUrl
-      a.download = filename
-      a.click()
+      try {
+        await api.downloadAuthenticatedFile(item.fileUrl, filename)
+      } catch (err) {
+        notify(
+          err instanceof Error ? err.message : 'Gagal mengunduh file surat',
+          'error',
+        )
+      }
       return
     }
     const content = `SURAT IMMAPA\nPerihal: ${item.perihal}\nJenis: ${item.jenis}\nTujuan: ${item.tujuan}\nStatus: ${item.status}\nNomor: ${item.nomor || '-'}`
@@ -129,23 +166,123 @@ export function SuratPanel({ unitId }: SuratPanelProps) {
               </Badge>
             </button>
 
-            {isSekretarisView && (
-              <button
-                type="button"
-                onClick={() => handleDownloadSurat(item)}
-                aria-label={`Download ${item.perihal}`}
-                title="Download file surat"
-                className="btn-ghost !min-h-[38px] !px-2.5 text-xs shrink-0"
-              >
-                <Download size={15} />
-              </button>
-            )}
+            <div className="flex items-center gap-1 shrink-0">
+              {canModifySurat(item) && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => openEditSurat(item)}
+                    aria-label={`Edit ${item.perihal}`}
+                    title="Edit surat"
+                    className="btn-ghost !min-h-[34px] !px-2 text-xs"
+                  >
+                    <Pencil size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!window.confirm(`Hapus surat "${item.perihal}"?`))
+                        return
+                      try {
+                        await store.deleteSurat(item.id, user!.nama)
+                        notify('Surat berhasil dihapus', 'success')
+                      } catch {
+                        // Error sudah ditampilkan oleh StoreContext
+                      }
+                    }}
+                    aria-label={`Hapus ${item.perihal}`}
+                    title="Hapus surat"
+                    className="btn-ghost !min-h-[34px] !px-2 text-xs !text-maroon-300"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </>
+              )}
+              {isSekretarisView && (
+                <button
+                  type="button"
+                  onClick={() => handleDownloadSurat(item)}
+                  aria-label={`Download ${item.perihal}`}
+                  title="Download file surat"
+                  className="btn-ghost !min-h-[34px] !px-2.5 text-xs shrink-0"
+                >
+                  <Download size={15} />
+                </button>
+              )}
+            </div>
           </li>
         ))}
         {!list.length && (
           <p className="text-sm text-muted py-3">Tidak ada surat.</p>
         )}
       </ul>
+
+      {editingSurat && (
+        <Modal
+          title="Edit Detail Surat"
+          onClose={() => !savingEdit && setEditingSurat(null)}
+        >
+          <Field label="Jenis Surat">
+            <input
+              className="input"
+              value={editForm.jenis}
+              onChange={(e) =>
+                setEditForm({ ...editForm, jenis: e.target.value })
+              }
+            />
+          </Field>
+          <Field label="Perihal">
+            <input
+              className="input"
+              value={editForm.perihal}
+              onChange={(e) =>
+                setEditForm({ ...editForm, perihal: e.target.value })
+              }
+            />
+          </Field>
+          <Field label="Tujuan">
+            <input
+              className="input"
+              value={editForm.tujuan}
+              onChange={(e) =>
+                setEditForm({ ...editForm, tujuan: e.target.value })
+              }
+            />
+          </Field>
+          <Field label="Keterangan">
+            <textarea
+              className="input"
+              rows={2}
+              value={editForm.ket}
+              onChange={(e) =>
+                setEditForm({ ...editForm, ket: e.target.value })
+              }
+            />
+          </Field>
+          <button
+            disabled={savingEdit}
+            className="btn w-full mt-2"
+            onClick={async () => {
+              if (!editForm.perihal.trim() || !editForm.tujuan.trim()) {
+                notify('Perihal dan tujuan wajib diisi', 'error')
+                return
+              }
+              setSavingEdit(true)
+              try {
+                await store.updateSurat(editingSurat.id, editForm, user!.nama)
+                notify('Detail surat berhasil diperbarui', 'success')
+                setEditingSurat(null)
+              } catch {
+                // handled by store
+              } finally {
+                setSavingEdit(false)
+              }
+            }}
+          >
+            {savingEdit ? 'Menyimpan...' : 'Simpan Perubahan'}
+          </button>
+        </Modal>
+      )}
 
       {formOpen && (
         <SuratFormModal unitId={unitId} onClose={() => setFormOpen(false)} />

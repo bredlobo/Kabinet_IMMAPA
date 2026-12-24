@@ -6,13 +6,17 @@ import {
   Download,
   Instagram,
   MapPin,
+  Pencil,
+  Trash2,
   Users,
   XCircle,
 } from 'lucide-react'
+import { AuthVideo } from '../../components/common/AuthFile'
 import { Badge, Field, Modal } from '../../components/ui'
 import { useAuth } from '../../context/AuthContext'
 import { useStore } from '../../context/StoreContext'
 import { useToast } from '../../context/ToastContext'
+import { api } from '../../services/api'
 import type { UndanganStatus } from '../../types'
 
 interface UndanganDetailModalProps {
@@ -32,6 +36,17 @@ export function UndanganDetailModal({
 
   const item = store.undangans.find((u) => u.id === id)
   const [catatan, setCatatan] = useState(item?.catatan || '')
+  const [editing, setEditing] = useState(false)
+  const [savingEdit, setSavingEdit] = useState(false)
+  const [editForm, setEditForm] = useState({
+    namaAcara: item?.namaAcara || '',
+    penyelenggara: item?.penyelenggara || '',
+    tgl: item?.tgl || '',
+    waktu: item?.waktu || '',
+    tempat: item?.tempat || '',
+    perwakilan: item?.perwakilan || '',
+    catatan: item?.catatan || '',
+  })
 
   if (!item) return null
 
@@ -123,7 +138,7 @@ export function UndanganDetailModal({
           )}
         </div>
 
-        {/* Video Dokumentasi (7-15 detik) + Download untuk Kominfo */}
+        {/* Video Dokumentasi (7-15 detik) + Download Terautentikasi untuk Kominfo */}
         {item.dokumentasi ? (
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
@@ -131,18 +146,31 @@ export function UndanganDetailModal({
                 Video Dokumentasi
                 {item.videoDurasi ? ` (${item.videoDurasi} detik)` : ' (7–15 detik)'}
               </p>
-              <a
-                href={item.dokumentasi}
-                download={`dokumentasi-${item.namaAcara.replace(/\s+/g, '-').toLowerCase()}.mp4`}
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await api.downloadAuthenticatedFile(
+                      item.dokumentasi,
+                      `dokumentasi-${item.namaAcara.replace(/\s+/g, '-').toLowerCase()}.mp4`,
+                    )
+                  } catch (err) {
+                    notify(
+                      err instanceof Error
+                        ? err.message
+                        : 'Gagal mengunduh video',
+                      'error',
+                    )
+                  }
+                }}
                 className="btn-ghost !min-h-[32px] !px-2.5 text-xs"
               >
                 <Download size={13} />
                 Download Video
-              </a>
+              </button>
             </div>
-            <video
+            <AuthVideo
               src={item.dokumentasi}
-              controls
               className="w-full max-h-64 rounded-xl border border-white/15 bg-black"
             />
           </div>
@@ -215,6 +243,143 @@ export function UndanganDetailModal({
                 Tidak Hadir
               </button>
             </div>
+
+            {editing ? (
+              <div className="pt-3 border-t border-white/10 space-y-2">
+                <Field label="Nama Acara">
+                  <input
+                    className="input"
+                    value={editForm.namaAcara}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, namaAcara: e.target.value })
+                    }
+                  />
+                </Field>
+                <Field label="Penyelenggara">
+                  <input
+                    className="input"
+                    value={editForm.penyelenggara}
+                    onChange={(e) =>
+                      setEditForm({
+                        ...editForm,
+                        penyelenggara: e.target.value,
+                      })
+                    }
+                  />
+                </Field>
+                <div className="grid grid-cols-2 gap-2">
+                  <Field label="Tanggal">
+                    <input
+                      type="date"
+                      className="input"
+                      value={editForm.tgl}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, tgl: e.target.value })
+                      }
+                    />
+                  </Field>
+                  <Field label="Waktu">
+                    <input
+                      className="input"
+                      value={editForm.waktu}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, waktu: e.target.value })
+                      }
+                    />
+                  </Field>
+                </div>
+                <Field label="Tempat">
+                  <input
+                    className="input"
+                    value={editForm.tempat}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, tempat: e.target.value })
+                    }
+                  />
+                </Field>
+                <Field label="Perwakilan">
+                  <input
+                    className="input"
+                    value={editForm.perwakilan}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, perwakilan: e.target.value })
+                    }
+                  />
+                </Field>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    className="btn-ghost flex-1 text-xs"
+                    onClick={() => setEditing(false)}
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingEdit}
+                    className="btn flex-1 text-xs"
+                    onClick={async () => {
+                      setSavingEdit(true)
+                      try {
+                        await store.updateUndangan(
+                          item.id,
+                          editForm,
+                          user!.nama,
+                        )
+                        notify('Catatan undangan berhasil diperbarui', 'success')
+                        setEditing(false)
+                      } catch {
+                        // handled by store
+                      } finally {
+                        setSavingEdit(false)
+                      }
+                    }}
+                  >
+                    {savingEdit ? 'Menyimpan...' : 'Simpan Perubahan'}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="pt-2 border-t border-white/10 flex gap-2">
+                <button
+                  type="button"
+                  className="btn-ghost flex-1 text-xs"
+                  onClick={() => {
+                    setEditForm({
+                      namaAcara: item.namaAcara,
+                      penyelenggara: item.penyelenggara,
+                      tgl: item.tgl,
+                      waktu: item.waktu,
+                      tempat: item.tempat,
+                      perwakilan: item.perwakilan,
+                      catatan: item.catatan,
+                    })
+                    setEditing(true)
+                  }}
+                >
+                  <Pencil size={14} />
+                  Edit Undangan
+                </button>
+                <button
+                  type="button"
+                  className="btn-ghost !text-maroon-300 text-xs"
+                  onClick={async () => {
+                    if (!window.confirm(`Hapus catatan undangan "${item.namaAcara}"?`))
+                      return
+                    try {
+                      await store.deleteUndangan(item.id, user!.nama)
+                      notify('Catatan undangan berhasil dihapus', 'success')
+                      onClose()
+                    } catch {
+                      // handled by store
+                    }
+                  }}
+                >
+                  <Trash2 size={14} />
+                  Hapus
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

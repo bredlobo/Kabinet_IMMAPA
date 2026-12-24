@@ -67,7 +67,7 @@ export function PosterFormModal({ unitId, onClose }: PosterFormModalProps) {
       >,
     ) => setForm((prev) => ({ ...prev, [key]: e.target.value }))
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     const nextErrors: Record<string, string> = {}
     if (!form.jabatan.trim()) nextErrors.jabatan = 'Jabatan wajib diisi'
     if (!form.namaLengkap.trim())
@@ -95,30 +95,34 @@ export function PosterFormModal({ unitId, onClose }: PosterFormModalProps) {
           ? `Lainnya: ${lainnya.trim()}`
           : desain
 
-    store.addPoster(
-      {
-        unitId: form.unitId,
-        jabatan: form.jabatan.trim(),
-        namaLengkap: form.namaLengkap.trim(),
-        noTelp: form.noTelp.trim(),
-        namaKegiatan: form.namaKegiatan.trim(),
-        detailKegiatan: form.detailKegiatan.trim(),
-        jenisKegiatan: form.jenisKegiatan,
-        timeline: form.timeline.trim(),
-        lokasi: form.lokasi.trim(),
-        kebutuhanDesain: [finalDesainLabel],
-        ukuranBanner: desain === 'Banner' ? form.ukuranBanner.trim() : '',
-        temaJudul: form.temaJudul.trim(),
-        caption: form.caption.trim() || 'Nyusul',
-      },
-      user!.nama,
-    )
+    try {
+      await store.addPoster(
+        {
+          unitId: form.unitId,
+          jabatan: form.jabatan.trim(),
+          namaLengkap: form.namaLengkap.trim(),
+          noTelp: form.noTelp.trim(),
+          namaKegiatan: form.namaKegiatan.trim(),
+          detailKegiatan: form.detailKegiatan.trim(),
+          jenisKegiatan: form.jenisKegiatan,
+          timeline: form.timeline.trim(),
+          lokasi: form.lokasi.trim(),
+          kebutuhanDesain: [finalDesainLabel],
+          ukuranBanner: desain === 'Banner' ? form.ukuranBanner.trim() : '',
+          temaJudul: form.temaJudul.trim(),
+          caption: form.caption.trim() || 'Nyusul',
+        },
+        user!.nama,
+      )
 
-    notify(
-      `Request desain "${form.namaKegiatan}" berhasil dikirim ke Kominfo!`,
-      'success',
-    )
-    onClose()
+      notify(
+        `Request desain "${form.namaKegiatan}" berhasil dikirim ke Kominfo!`,
+        'success',
+      )
+      onClose()
+    } catch {
+      // Error sudah ditampilkan oleh StoreContext
+    }
   }
 
   return (

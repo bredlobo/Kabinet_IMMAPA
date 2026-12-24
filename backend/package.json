@@ -11,7 +11,8 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:push": "prisma db push",
     "prisma:seed": "tsx prisma/seed.ts",
-    "test:security": "tsx --test test/security.spec.ts"
+    "test:security": "tsx --test test/security.spec.ts",
+    "test:persistence": "tsx --test test/data-persistence.spec.ts"
   },
   "dependencies": {
     "@fastify/cors": "^9.0.1",

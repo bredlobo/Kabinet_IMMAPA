@@ -38,7 +38,7 @@ import { ROLE_LABELS } from '../../constants/permissions'
 import { useAuth } from '../../context/AuthContext'
 import { useStore } from '../../context/StoreContext'
 import { useToast } from '../../context/ToastContext'
-import { periods, units } from '../../data/mock'
+import { units } from '../../data/mock'
 import type { UnitType } from '../../types'
 import { ImmapaLogo } from '../common/ImmapaLogo'
 import { SearchModal } from '../common/SearchModal'
@@ -167,7 +167,7 @@ function SidebarGroup({
 }
 
 export function AppShell() {
-  const { user, setUser, period, setPeriod, readOnly } = useAuth()
+  const { user, setUser, periods, period, setPeriod, readOnly } = useAuth()
   const store = useStore()
   const { notify } = useToast()
   const navigate = useNavigate()

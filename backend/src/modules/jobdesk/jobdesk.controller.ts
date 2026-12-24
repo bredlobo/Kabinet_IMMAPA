@@ -23,7 +23,10 @@ import {
 } from '../../common/dto/app.dto'
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard'
 import { assertUnitAccess, RolesGuard } from '../../common/guards/roles.guard'
-import { assertActivePeriod } from '../../common/utils/security.utils'
+import {
+  assertActivePeriod,
+  resolvePeriodId,
+} from '../../common/utils/security.utils'
 import { PrismaService } from '../../database/prisma.service'
 
 const JOBDESK_ROLES: Role[] = [
@@ -40,16 +43,17 @@ export class JobdeskController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Get()
-  list(
-    @Query('period') period = '2027',
+  async list(
+    @Query('period') period?: string,
     @Query('unitId') unitId?: string,
     @Query('page') page = '1',
     @Query('limit') limit = '100',
   ) {
+    const periodId = await resolvePeriodId(this.prisma, period)
     const { skip, take } = parsePagination(page, limit)
     return this.prisma.cendrawakuJobdesk.findMany({
       where: {
-        periodId: period,
+        periodId,
         ...(unitId ? { unitId } : {}),
       },
       orderBy: { createdAt: 'desc' },
@@ -61,7 +65,7 @@ export class JobdeskController {
   @Roles(...JOBDESK_ROLES)
   @Post()
   async create(@CurrentUser() user: JwtUser, @Body() body: CreateJobdeskDto) {
-    const periodId = body.periodId || '2027'
+    const periodId = await resolvePeriodId(this.prisma, body.periodId)
     await assertActivePeriod(this.prisma, periodId)
     assertUnitAccess(user, body.unitId)
 

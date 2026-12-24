@@ -7,6 +7,7 @@ import { ConfigService } from '@nestjs/config'
 import { JwtService } from '@nestjs/jwt'
 import * as bcrypt from 'bcryptjs'
 import { BCRYPT_COST, getRequiredJwtSecret } from '../../config/env.validation'
+import { getActivePeriodId } from '../../common/utils/security.utils'
 import { PrismaService } from '../../database/prisma.service'
 import type { JwtUser } from '../../common/decorators/current-user.decorator'
 
@@ -134,9 +135,10 @@ export class AuthService {
 
   private async logFailedLogin(nim: string) {
     try {
+      const periodId = await getActivePeriodId(this.prisma)
       await this.prisma.activityLog.create({
         data: {
-          periodId: '2027',
+          periodId,
           by: nim || 'unknown',
           aksi: 'Percobaan login gagal',
           modul: 'Security',

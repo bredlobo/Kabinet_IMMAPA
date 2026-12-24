@@ -20,11 +20,59 @@ import {
   type JwtUser,
 } from '../../common/decorators/current-user.decorator'
 import { Roles } from '../../common/decorators/roles.decorator'
-import { CreateMemberDto, parsePagination } from '../../common/dto/app.dto'
+import {
+  CreateMemberDto,
+  ImportMembersDto,
+  parsePagination,
+  UpdateMemberDto,
+} from '../../common/dto/app.dto'
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard'
 import { RolesGuard } from '../../common/guards/roles.guard'
+import { getActivePeriodId } from '../../common/utils/security.utils'
 import { BCRYPT_COST } from '../../config/env.validation'
 import { PrismaService } from '../../database/prisma.service'
+
+const GLOBAL_ROLES: Role[] = [Role.KETUA_WAKIL, Role.WAKIL_KETUA, Role.SEKJEN]
+
+const ROLE_ALIASES: Record<string, Role> = {
+  KETUA_WAKIL: Role.KETUA_WAKIL,
+  'KETUA UMUM': Role.KETUA_WAKIL,
+  KETUA: Role.KETUA_WAKIL,
+  WAKIL_KETUA: Role.WAKIL_KETUA,
+  'WAKIL KETUA UMUM': Role.WAKIL_KETUA,
+  'WAKIL KETUA': Role.WAKIL_KETUA,
+  SEKJEN: Role.SEKJEN,
+  'SEKRETARIS JENDRAL': Role.SEKJEN,
+  'SEKRETARIS JENDERAL': Role.SEKJEN,
+  SEKRETARIS_INTI: Role.SEKRETARIS_INTI,
+  'SEKRETARIS INTI': Role.SEKRETARIS_INTI,
+  SEKRETARIS: Role.SEKRETARIS_INTI,
+  BENDAHARA_INTI: Role.BENDAHARA_INTI,
+  'BENDAHARA INTI': Role.BENDAHARA_INTI,
+  BENDAHARA: Role.BENDAHARA_INTI,
+  KADIV_KABINET: Role.KADIV_KABINET,
+  'KETUA DIVISI': Role.KADIV_KABINET,
+  'KEPALA DIVISI': Role.KADIV_KABINET,
+  DIVISI: Role.DIVISI,
+  'ANGGOTA DIVISI': Role.DIVISI,
+  ANGGOTA: Role.DIVISI,
+  KETUA_WAKIL_CENDRAWAKU: Role.KETUA_WAKIL_CENDRAWAKU,
+  'KETUA CENDRAWAKU': Role.KETUA_WAKIL_CENDRAWAKU,
+  WAKIL_CENDRAWAKU: Role.WAKIL_CENDRAWAKU,
+  'WAKIL CENDRAWAKU': Role.WAKIL_CENDRAWAKU,
+  'WAKIL KETUA CENDRAWAKU': Role.WAKIL_CENDRAWAKU,
+  KADIV_CENDRAWAKU: Role.KADIV_CENDRAWAKU,
+  'KEPALA DIVISI CENDRAWAKU': Role.KADIV_CENDRAWAKU,
+  'KADIV CENDRAWAKU': Role.KADIV_CENDRAWAKU,
+  CENDRAWAKU: Role.CENDRAWAKU,
+  'PANITIA CENDRAWAKU': Role.CENDRAWAKU,
+}
+
+function parseRoleInput(raw?: string): Role | null {
+  if (!raw?.trim()) return null
+  const normalized = raw.trim().toUpperCase().replace(/\s+/g, ' ')
+  return ROLE_ALIASES[normalized] ?? null
+}
 
 const CENDRAWAKU_ROLES: Role[] = [
   Role.CENDRAWAKU,
@@ -161,9 +209,10 @@ export class MembersController {
       include: { memberships: true },
     })
 
+    const periodId = await getActivePeriodId(this.prisma)
     await this.prisma.activityLog.create({
       data: {
-        periodId: '2027',
+        periodId,
         by: actor.nama,
         aksi: `Tambah anggota ${user.nama} (${user.nim})`,
         modul: 'Anggota',
@@ -176,6 +225,277 @@ export class MembersController {
       aktif: user.aktif,
       tempPassword,
       memberships: user.memberships,
+    }
+  }
+
+  @Roles(Role.KETUA_WAKIL, Role.SEKJEN)
+  @Post('import')
+  async importMembers(
+    @CurrentUser() actor: JwtUser,
+    @Body() body: ImportMembersDto,
+  ) {
+    if (!body.rows || body.rows.length === 0) {
+      throw new BadRequestException('Data impor kosong')
+    }
+    if (body.rows.length > 500) {
+      throw new BadRequestException('Maksimal 500 baris per impor')
+    }
+
+    const [units, existingUsers, periodId] = await Promise.all([
+      this.prisma.unit.findMany({ select: { id: true, nama: true } }),
+      this.prisma.user.findMany({ select: { nim: true } }),
+      getActivePeriodId(this.prisma),
+    ])
+
+    const validUnitIds = new Set(units.map((u) => u.id))
+    const unitByLowerName = new Map(
+      units.map((u) => [u.nama.toLowerCase(), u.id]),
+    )
+    const existingNims = new Set(existingUsers.map((u) => u.nim))
+    const seenInBatch = new Set<string>()
+
+    const failed: Array<{
+      row: number
+      nim: string
+      nama: string
+      reason: string
+    }> = []
+    const toCreate: Array<{
+      nim: string
+      nama: string
+      role: Role
+      unitId: string
+    }> = []
+
+    body.rows.forEach((raw, idx) => {
+      const rowNum = raw.row ?? idx + 2
+      const nim = String(raw.nim ?? '').trim()
+      const nama = String(raw.nama ?? '').trim()
+      const roleInput = raw.role?.trim() || raw.jabatan?.trim() || ''
+      const role = parseRoleInput(roleInput)
+
+      if (!/^\d{8,15}$/.test(nim)) {
+        failed.push({
+          row: rowNum,
+          nim,
+          nama,
+          reason: 'NIM tidak valid (harus 8–15 digit angka)',
+        })
+        return
+      }
+      if (!nama) {
+        failed.push({
+          row: rowNum,
+          nim,
+          nama,
+          reason: 'Nama lengkap wajib diisi',
+        })
+        return
+      }
+      if (!role) {
+        failed.push({
+          row: rowNum,
+          nim,
+          nama,
+          reason: `Peran "${roleInput || '(kosong)'}" tidak dikenali`,
+        })
+        return
+      }
+
+      let unitId = String(raw.unitId ?? '').trim()
+      if (GLOBAL_ROLES.includes(role)) {
+        unitId = '*'
+      } else {
+        if (role === Role.SEKRETARIS_INTI && !unitId) unitId = 'sekretaris'
+        if (role === Role.BENDAHARA_INTI && !unitId) unitId = 'bendahara'
+        if (
+          (role === Role.KETUA_WAKIL_CENDRAWAKU ||
+            role === Role.WAKIL_CENDRAWAKU) &&
+          !unitId
+        ) {
+          unitId = 'cendrawaku'
+        }
+        if (!validUnitIds.has(unitId)) {
+          const matched = unitByLowerName.get(unitId.toLowerCase())
+          if (matched) unitId = matched
+        }
+        if (!validUnitIds.has(unitId)) {
+          failed.push({
+            row: rowNum,
+            nim,
+            nama,
+            reason: `Divisi/unit "${raw.unitId || '(kosong)'}" tidak valid`,
+          })
+          return
+        }
+      }
+
+      if (seenInBatch.has(nim)) {
+        failed.push({
+          row: rowNum,
+          nim,
+          nama,
+          reason: 'NIM duplikat di dalam file Excel',
+        })
+        return
+      }
+      if (existingNims.has(nim)) {
+        failed.push({
+          row: rowNum,
+          nim,
+          nama,
+          reason: 'NIM sudah terdaftar di sistem',
+        })
+        return
+      }
+
+      seenInBatch.add(nim)
+      toCreate.push({ nim, nama, role, unitId })
+    })
+
+    const tempPassword = '12345678'
+    const passwordHash =
+      toCreate.length > 0 ? await bcrypt.hash(tempPassword, BCRYPT_COST) : ''
+
+    const createdMembers: Array<{
+      nim: string
+      nama: string
+      aktif: boolean
+      memberships: Array<{ unitId: string; role: Role }>
+    }> = []
+
+    if (toCreate.length > 0) {
+      await this.prisma.$transaction(async (tx) => {
+        for (const item of toCreate) {
+          const created = await tx.user.create({
+            data: {
+              nim: item.nim,
+              nama: item.nama,
+              passwordHash,
+              mustChangePassword: true,
+              aktif: true,
+              memberships: {
+                create: { unitId: item.unitId, role: item.role },
+              },
+            },
+            include: { memberships: true },
+          })
+          createdMembers.push({
+            nim: created.nim,
+            nama: created.nama,
+            aktif: created.aktif,
+            memberships: created.memberships.map((m) => ({
+              unitId: m.unitId,
+              role: m.role,
+            })),
+          })
+        }
+
+        await tx.activityLog.create({
+          data: {
+            periodId,
+            by: actor.nama,
+            aksi: `Impor Excel anggota: ${createdMembers.length} berhasil, ${failed.length} gagal`,
+            modul: 'Anggota',
+          },
+        })
+      })
+    }
+
+    return {
+      total: body.rows.length,
+      created: createdMembers.length,
+      failedCount: failed.length,
+      tempPassword,
+      createdMembers,
+      failed,
+    }
+  }
+
+  @Roles(Role.KETUA_WAKIL, Role.SEKJEN)
+  @Patch(':nim')
+  async updateMember(
+    @CurrentUser() actor: JwtUser,
+    @Param('nim') nim: string,
+    @Body() body: UpdateMemberDto,
+  ) {
+    const existing = await this.prisma.user.findUnique({
+      where: { nim },
+      include: { memberships: true },
+    })
+    if (!existing) throw new NotFoundException('Akun anggota tidak ditemukan')
+
+    const nextUnitId = GLOBAL_ROLES.includes(body.role)
+      ? '*'
+      : body.unitId.trim()
+
+    if (!GLOBAL_ROLES.includes(body.role)) {
+      const unitExists = await this.prisma.unit.findUnique({
+        where: { id: nextUnitId },
+      })
+      if (!unitExists) {
+        throw new BadRequestException(`Divisi/unit "${nextUnitId}" tidak valid`)
+      }
+    }
+
+    // Cegah admin menurunkan dirinya sendiri jika ia satu-satunya Ketua/Wakil aktif
+    const wasAdmin = existing.memberships.some(
+      (m) => m.role === Role.KETUA_WAKIL || m.role === Role.WAKIL_KETUA,
+    )
+    const staysAdmin =
+      body.role === Role.KETUA_WAKIL || body.role === Role.WAKIL_KETUA
+    if (wasAdmin && !staysAdmin) {
+      const otherAdmins = await this.prisma.user.count({
+        where: {
+          aktif: true,
+          id: { not: existing.id },
+          memberships: {
+            some: { role: { in: [Role.KETUA_WAKIL, Role.WAKIL_KETUA] } },
+          },
+        },
+      })
+      if (otherAdmins === 0) {
+        throw new BadRequestException(
+          'Tidak dapat mengubah peran Ketua/Wakil aktif terakhir agar sistem tidak terkunci',
+        )
+      }
+    }
+
+    const periodId = await getActivePeriodId(this.prisma)
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await tx.membership.deleteMany({ where: { userId: existing.id } })
+      const u = await tx.user.update({
+        where: { id: existing.id },
+        data: {
+          ...(body.nama?.trim() ? { nama: body.nama.trim() } : {}),
+          memberships: {
+            create: { unitId: nextUnitId, role: body.role },
+          },
+        },
+        include: { memberships: true },
+      })
+
+      await tx.activityLog.create({
+        data: {
+          periodId,
+          by: actor.nama,
+          aksi: `Ubah peran/divisi ${u.nama} (${u.nim}) → ${body.role} (${nextUnitId})`,
+          modul: 'Anggota',
+        },
+      })
+
+      return u
+    })
+
+    return {
+      nim: updated.nim,
+      nama: updated.nama,
+      aktif: updated.aktif,
+      memberships: updated.memberships.map((m) => ({
+        unitId: m.unitId,
+        role: m.role,
+      })),
     }
   }
 
@@ -200,9 +520,10 @@ export class MembersController {
       data: { aktif: !existing.aktif },
     })
 
+    const periodId = await getActivePeriodId(this.prisma)
     await this.prisma.activityLog.create({
       data: {
-        periodId: '2027',
+        periodId,
         by: actor.nama,
         aksi: `Soft-delete / ubah status anggota ${nim} → ${updated.aktif ? 'Aktif' : 'Nonaktif'}`,
         modul: 'Anggota',
@@ -239,9 +560,10 @@ export class MembersController {
       data: { passwordHash, mustChangePassword: true },
     })
 
+    const periodId = await getActivePeriodId(this.prisma)
     await this.prisma.activityLog.create({
       data: {
-        periodId: '2027',
+        periodId,
         by: actor.nama,
         aksi: `Reset password anggota ${nim}`,
         modul: 'Anggota',
@@ -266,9 +588,10 @@ export class MembersController {
       await tx.user.delete({ where: { id: existing.id } })
     })
 
+    const periodId = await getActivePeriodId(this.prisma)
     await this.prisma.activityLog.create({
       data: {
-        periodId: '2027',
+        periodId,
         by: actor.nama,
         aksi: `Hapus akun anggota ${existing.nama} (${nim})`,
         modul: 'Anggota',

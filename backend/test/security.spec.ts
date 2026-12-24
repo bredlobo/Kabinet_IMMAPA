@@ -138,15 +138,55 @@ describe('IMMAPA Security Negative & Hardening Tests', () => {
     await assert.doesNotReject(() => assertActivePeriod(fakePrisma, '2027'))
   })
 
-  it('7. [Anti-Phishing/XSS] fileUrl eksternal atau javascript: ditolak, hanya /api/files/<uuid> yang diterima', () => {
+  it('7. [Anti-Phishing/XSS] fileUrl eksternal, blob:, data: base64, atau javascript: ditolak, hanya /api/files/<uuid> yang diterima', () => {
     assert.equal(isSafeFileUrl('javascript:alert(1)'), false)
     assert.equal(isSafeFileUrl('https://evil-phishing.com/surat.pdf'), false)
+    assert.equal(
+      isSafeFileUrl('blob:http://localhost:5173/550e8400-e29b-41d4-a716-446655440000'),
+      false,
+    )
+    assert.equal(isSafeFileUrl('data:image/jpeg;base64,/9j/4AAQSkZJRg=='), false)
     assert.equal(isSafeFileUrl('/api/files/../../.env'), false)
     assert.equal(
       isSafeFileUrl(
         '/api/files/550e8400-e29b-41d4-a716-446655440000.pdf',
       ),
       true,
+    )
+    assert.equal(
+      isSafeFileUrl(
+        '/api/files/550e8400-e29b-41d4-a716-446655440000.mp4',
+      ),
+      true,
+    )
+  })
+
+  it('8. [Video Magic Bytes] MP4/WebM/MOV valid diterima, file teks yang di-rename .mp4 ditolak 400', () => {
+    // Valid MP4 header: size(4) + 'ftyp' + 'isom'
+    const validMp4 = Buffer.from([
+      0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d,
+    ])
+    const mp4Res = validateUploadedFile('undangan.mp4', validMp4)
+    assert.equal(mp4Res.ext, '.mp4')
+
+    // Valid WebM header: 1A 45 DF A3
+    const validWebm = Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42])
+    const webmRes = validateUploadedFile('undangan.webm', validWebm)
+    assert.equal(webmRes.ext, '.webm')
+
+    // Valid MOV header: size(4) + 'moov'
+    const validMov = Buffer.from([
+      0x00, 0x00, 0x00, 0x14, 0x6d, 0x6f, 0x6f, 0x76, 0x00, 0x00, 0x00, 0x08,
+    ])
+    const movRes = validateUploadedFile('undangan.mov', validMov)
+    assert.equal(movRes.ext, '.mov')
+
+    // Fake MP4 (text disguised as .mp4) -> must throw 400
+    const fakeMp4 = Buffer.from('not a real mp4 file at all')
+    assert.throws(
+      () => validateUploadedFile('palsu.mp4', fakeMp4),
+      (err: unknown) =>
+        err instanceof BadRequestException && err.getStatus() === 400,
     )
   })
 })

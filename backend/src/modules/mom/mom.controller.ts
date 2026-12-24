@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   NotFoundException,
   Param,
@@ -21,7 +22,10 @@ import {
 } from '../../common/dto/app.dto'
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard'
 import { assertUnitAccess, RolesGuard } from '../../common/guards/roles.guard'
-import { assertActivePeriod } from '../../common/utils/security.utils'
+import {
+  assertActivePeriod,
+  resolvePeriodId,
+} from '../../common/utils/security.utils'
 import { PrismaService } from '../../database/prisma.service'
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII']
@@ -48,16 +52,17 @@ export class MomController {
   }
 
   @Get()
-  list(
-    @Query('period') period = '2027',
+  async list(
+    @Query('period') period?: string,
     @Query('unitId') unitId?: string,
     @Query('page') page = '1',
     @Query('limit') limit = '50',
   ) {
+    const periodId = await resolvePeriodId(this.prisma, period)
     const { skip, take } = parsePagination(page, limit)
     return this.prisma.mom.findMany({
       where: {
-        periodId: period,
+        periodId,
         ...(unitId && unitId !== 'sekretaris' ? { unitId } : {}),
       },
       include: { tasks: true },
@@ -79,7 +84,7 @@ export class MomController {
 
   @Post()
   async create(@CurrentUser() user: JwtUser, @Body() body: CreateMomDto) {
-    const periodId = body.periodId || '2027'
+    const periodId = await resolvePeriodId(this.prisma, body.periodId)
     const unitId = body.unitId || 'sekretaris'
     await this.assertMomAccess(user, unitId)
     await assertActivePeriod(this.prisma, periodId)
@@ -219,5 +224,27 @@ export class MomController {
     })
 
     return updated
+  }
+
+  @Delete(':id')
+  async remove(@CurrentUser() user: JwtUser, @Param('id') id: string) {
+    const existing = await this.prisma.mom.findUnique({ where: { id } })
+    if (!existing) throw new NotFoundException('MOM tidak ditemukan')
+
+    await this.assertMomAccess(user, existing.unitId)
+    await assertActivePeriod(this.prisma, existing.periodId)
+
+    await this.prisma.mom.delete({ where: { id } })
+
+    await this.prisma.activityLog.create({
+      data: {
+        periodId: existing.periodId,
+        by: user.nama,
+        aksi: `Hapus MOM ${existing.nomor} (${existing.jenis})`,
+        modul: 'MOM',
+      },
+    })
+
+    return { ok: true, id }
   }
 }

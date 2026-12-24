@@ -129,6 +129,38 @@ export interface Transaksi {
   nominal: number
   ket: string
   nota: string
+  dibatalkan?: boolean
+  alasanBatal?: string | null
+  dibatalkanAt?: string | null
+  dibatalkanOleh?: string | null
+}
+
+export interface ImportMemberRowInput {
+  row?: number
+  nim: string
+  nama: string
+  role: string
+  unitId?: string
+  jabatan?: string
+}
+
+export interface ImportMembersResult {
+  total: number
+  created: number
+  failedCount: number
+  tempPassword: string
+  createdMembers: Array<{
+    nim: string
+    nama: string
+    aktif: boolean
+    memberships: Membership[]
+  }>
+  failed: Array<{
+    row: number
+    nim: string
+    nama: string
+    reason: string
+  }>
 }
 
 export interface Member {

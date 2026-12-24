@@ -12,7 +12,9 @@ import {
 import { Badge } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { useStore } from '../context/StoreContext'
+import { useToast } from '../context/ToastContext'
 import { units } from '../data/mock'
+import { api } from '../services/api'
 import { NomorSuratBar } from '../features/surat/NomorSuratBar'
 import { SuratDivisiModal } from '../features/surat/SuratDivisiModal'
 import { SuratSekretarisModal } from '../features/surat/SuratSekretarisModal'
@@ -54,6 +56,7 @@ function extractSeqNumber(nomor: string): number {
 export function ArsipSuratMomPage() {
   const store = useStore()
   const { can } = useAuth()
+  const { notify } = useToast()
   const isSekum = can('sekum')
 
   const [tab, setTab] = useState<CategoryTab>('Semua')
@@ -352,16 +355,28 @@ export function ArsipSuratMomPage() {
                       ) : (
                         <div className="inline-flex items-center gap-1.5">
                           {doc.surat?.fileUrl && (
-                            <a
-                              href={doc.surat.fileUrl}
-                              download={doc.surat.fileName || 'surat'}
-                              target="_blank"
-                              rel="noreferrer"
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await api.downloadAuthenticatedFile(
+                                    doc.surat!.fileUrl!,
+                                    doc.surat!.fileName || 'surat',
+                                  )
+                                } catch (err) {
+                                  notify(
+                                    err instanceof Error
+                                      ? err.message
+                                      : 'Gagal mengunduh file surat',
+                                    'error',
+                                  )
+                                }
+                              }}
                               aria-label="Unduh file surat"
                               className="btn-ghost !min-h-[34px] !px-2.5 text-xs"
                             >
                               <Download size={13} />
-                            </a>
+                            </button>
                           )}
                           <button
                             type="button"

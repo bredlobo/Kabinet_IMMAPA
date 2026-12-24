@@ -7,10 +7,10 @@ import {
   IsIn,
   IsInt,
   IsNotEmpty,
-  IsNumber,
   IsOptional,
   IsString,
   Matches,
+  Max,
   Min,
   MinLength,
   ValidateNested,
@@ -360,8 +360,11 @@ export class CreateTransaksiDto {
   tgl: string
 
   @Type(() => Number)
-  @IsNumber()
-  @Min(1)
+  @IsInt({ message: 'Nominal harus berupa bilangan bulat' })
+  @Min(1, { message: 'Nominal minimal Rp 1' })
+  @Max(2147483647, {
+    message: 'Nominal melebihi batas maksimal (Rp 2.147.483.647)',
+  })
   nominal: number
 
   @IsString()
@@ -370,6 +373,10 @@ export class CreateTransaksiDto {
 
   @IsString()
   @IsNotEmpty()
+  @Matches(SAFE_FILE_URL_REGEX, {
+    message:
+      'Foto nota harus diunggah terlebih dahulu ke /api/files/upload (base64 & blob tidak diizinkan)',
+  })
   nota: string
 }
 
@@ -523,7 +530,25 @@ export class CreateUndanganDto {
 
   @IsOptional()
   @IsString()
+  @Matches(
+    /^(|\/api\/files\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(pdf|docx|doc|jpg|jpeg|png|webp|mp4|webm|mov))$/i,
+    {
+      message:
+        'Video dokumentasi harus diunggah terlebih dahulu ke /api/files/upload (blob tidak diizinkan)',
+    },
+  )
   dokumentasi?: string
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'Durasi video harus berupa bilangan bulat (detik)' })
+  @Min(0)
+  @Max(60)
+  videoDurasi?: number
+
+  @IsOptional()
+  @IsBoolean()
+  publikasiIg?: boolean
 }
 
 export class UpdateUndanganStatusDto {
@@ -533,6 +558,11 @@ export class UpdateUndanganStatusDto {
   @IsOptional()
   @IsString()
   catatan?: string
+}
+
+export class UpdateUndanganPublikasiDto {
+  @IsBoolean()
+  publikasiIg: boolean
 }
 
 export class CreateJobdeskDto {
@@ -568,6 +598,290 @@ export class CreateJobdeskDto {
 export class UpdateJobdeskStatusDto {
   @IsIn(['Belum Dikerjakan', 'Sedang Dikerjakan', 'Selesai'])
   status: 'Belum Dikerjakan' | 'Sedang Dikerjakan' | 'Selesai'
+}
+
+export class ClosePeriodDto {
+  @IsString()
+  @Matches(/^[a-zA-Z0-9_-]{4,20}$/, {
+    message: 'ID periode baru harus 4–20 karakter huruf/angka (contoh: 2028)',
+  })
+  newPeriodId: string
+
+  @IsString()
+  @IsNotEmpty({ message: 'Label periode baru wajib diisi' })
+  newPeriodLabel: string
+
+  @IsString()
+  @IsNotEmpty({ message: 'Konfirmasi wajib diisi' })
+  confirmationText: string
+
+  @IsString()
+  @Matches(/^\d{8,15}$/, {
+    message: 'NIM admin baru harus berupa 8–15 digit angka',
+  })
+  adminNim: string
+
+  @IsString()
+  @IsNotEmpty({ message: 'Nama admin baru wajib diisi' })
+  adminNama: string
+
+  @IsOptional()
+  @IsString()
+  @MinLength(8, { message: 'Password admin baru minimal 8 karakter' })
+  adminPassword?: string
+}
+
+export class ImportMemberRowDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  row?: number
+
+  @IsOptional()
+  @IsString()
+  nim?: string
+
+  @IsOptional()
+  @IsString()
+  nama?: string
+
+  @IsOptional()
+  @IsString()
+  role?: string
+
+  @IsOptional()
+  @IsString()
+  unitId?: string
+
+  @IsOptional()
+  @IsString()
+  jabatan?: string
+}
+
+export class ImportMembersDto {
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ImportMemberRowDto)
+  rows: ImportMemberRowDto[]
+}
+
+export class UpdateMemberDto {
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  nama?: string
+
+  @IsEnum(Role)
+  role: Role
+
+  @IsString()
+  @IsNotEmpty()
+  unitId: string
+}
+
+export class UpdateTransaksiDto {
+  @IsOptional()
+  @IsString()
+  prokerId?: string | null
+
+  @IsOptional()
+  @IsIn(['Masuk', 'Keluar'])
+  tipe?: 'Masuk' | 'Keluar'
+
+  @IsOptional()
+  @IsString()
+  sumber?: string
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  tgl?: string
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'Nominal harus berupa bilangan bulat' })
+  @Min(1, { message: 'Nominal minimal Rp 1' })
+  @Max(2147483647, {
+    message: 'Nominal melebihi batas maksimal (Rp 2.147.483.647)',
+  })
+  nominal?: number
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  ket?: string
+
+  @IsOptional()
+  @IsString()
+  @Matches(SAFE_FILE_URL_REGEX, {
+    message:
+      'Foto nota harus diunggah terlebih dahulu ke /api/files/upload (base64 & blob tidak diizinkan)',
+  })
+  nota?: string
+}
+
+export class CancelTransaksiDto {
+  @IsString()
+  @MinLength(3, { message: 'Alasan pembatalan transaksi wajib diisi (minimal 3 karakter)' })
+  alasanBatal: string
+}
+
+export class UpdateRapatDto {
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  unitId?: string
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  judul?: string
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  tgl?: string
+
+  @IsOptional()
+  @IsString()
+  tempat?: string
+}
+
+export class UpdateSuratDto {
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  jenis?: string
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  perihal?: string
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  tujuan?: string
+
+  @IsOptional()
+  @IsString()
+  ket?: string
+}
+
+export class UpdatePosterDto {
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  jabatan?: string
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  namaLengkap?: string
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  noTelp?: string
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  namaKegiatan?: string
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  detailKegiatan?: string
+
+  @IsOptional()
+  @IsIn(['Dalam kampus', 'Luar kampus'])
+  jenisKegiatan?: 'Dalam kampus' | 'Luar kampus'
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  timeline?: string
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  lokasi?: string
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  kebutuhanDesain?: string[]
+
+  @IsOptional()
+  @IsString()
+  ukuranBanner?: string
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  temaJudul?: string
+
+  @IsOptional()
+  @IsString()
+  caption?: string
+}
+
+export class UpdateUndanganDto {
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  namaAcara?: string
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  penyelenggara?: string
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  tgl?: string
+
+  @IsOptional()
+  @IsString()
+  waktu?: string
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  tempat?: string
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  perwakilan?: string
+
+  @IsOptional()
+  @IsIn(['Akan Dihadiri', 'Hadir', 'Tidak Hadir'])
+  status?: 'Akan Dihadiri' | 'Hadir' | 'Tidak Hadir'
+
+  @IsOptional()
+  @IsString()
+  catatan?: string
+
+  @IsOptional()
+  @IsString()
+  @Matches(
+    /^(|\/api\/files\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(pdf|docx|doc|jpg|jpeg|png|webp|mp4|webm|mov))$/i,
+    {
+      message:
+        'Video dokumentasi harus diunggah terlebih dahulu ke /api/files/upload (blob tidak diizinkan)',
+    },
+  )
+  dokumentasi?: string
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'Durasi video harus berupa bilangan bulat (detik)' })
+  @Min(0)
+  @Max(60)
+  videoDurasi?: number
 }
 
 export function parsePagination(pageRaw = '1', limitRaw = '50') {

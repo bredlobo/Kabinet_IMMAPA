@@ -10,9 +10,29 @@ export const ALLOWED_EXTENSIONS = new Set([
   '.jpeg',
   '.png',
   '.webp',
+  '.mp4',
+  '.webm',
+  '.mov',
 ])
 
-const MAX_FILE_BYTES = 10 * 1024 * 1024 // 10 MB
+export const VIDEO_EXTENSIONS = new Set(['.mp4', '.webm', '.mov'])
+
+export const MAX_DOC_IMAGE_BYTES = 10 * 1024 * 1024 // 10 MB untuk dokumen & foto nota
+export const MAX_VIDEO_BYTES = 25 * 1024 * 1024 // 25 MB untuk video undangan (7–15 detik)
+
+export const MIME_BY_EXT: Record<string, string> = {
+  '.pdf': 'application/pdf',
+  '.docx':
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.doc': 'application/msword',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
+}
 
 function hasMagicBytes(ext: string, buf: Buffer): boolean {
   if (buf.length < 4) return false
@@ -72,12 +92,41 @@ function hasMagicBytes(ext: string, buf: Buffer): boolean {
     )
   }
 
+  // MP4: ISO Base Media File Format -> bytes 4..7 == 'ftyp'
+  if (ext === '.mp4') {
+    return buf.length >= 12 && buf.subarray(4, 8).toString('ascii') === 'ftyp'
+  }
+
+  // MOV (QuickTime): bytes 4..7 == 'ftyp' | 'moov' | 'wide' | 'mdat' | 'free'
+  if (ext === '.mov') {
+    if (buf.length < 8) return false
+    const atom = buf.subarray(4, 8).toString('ascii')
+    return (
+      atom === 'ftyp' ||
+      atom === 'moov' ||
+      atom === 'wide' ||
+      atom === 'mdat' ||
+      atom === 'free'
+    )
+  }
+
+  // WEBM (EBML / Matroska): 1A 45 DF A3
+  if (ext === '.webm') {
+    return (
+      buf[0] === 0x1a &&
+      buf[1] === 0x45 &&
+      buf[2] === 0xdf &&
+      buf[3] === 0xa3
+    )
+  }
+
   return false
 }
 
 export interface ValidatedUpload {
   storedName: string
   ext: string
+  mimeType: string
   originalName: string
   size: number
 }
@@ -90,14 +139,20 @@ export function validateUploadedFile(
     throw new BadRequestException('File kosong atau tidak valid')
   }
 
-  if (buffer.length > MAX_FILE_BYTES) {
-    throw new BadRequestException('Ukuran file melebihi batas maksimal 10 MB')
-  }
-
   const ext = path.extname(originalName).toLowerCase()
   if (!ALLOWED_EXTENSIONS.has(ext)) {
     throw new BadRequestException(
-      `Ekstensi file "${ext || '(tanpa ekstensi)'}" tidak diizinkan. Hanya PDF, DOC/DOCX, JPG, PNG, WEBP.`,
+      `Ekstensi file "${ext || '(tanpa ekstensi)'}" tidak diizinkan. Hanya PDF, DOC/DOCX, JPG, PNG, WEBP, MP4, WEBM, MOV.`,
+    )
+  }
+
+  const maxBytes = VIDEO_EXTENSIONS.has(ext)
+    ? MAX_VIDEO_BYTES
+    : MAX_DOC_IMAGE_BYTES
+  if (buffer.length > maxBytes) {
+    const maxMb = Math.round(maxBytes / (1024 * 1024))
+    throw new BadRequestException(
+      `Ukuran file melebihi batas maksimal ${maxMb} MB`,
     )
   }
 
@@ -110,6 +165,7 @@ export function validateUploadedFile(
   return {
     storedName: `${randomUUID()}${ext}`,
     ext,
+    mimeType: MIME_BY_EXT[ext] || 'application/octet-stream',
     originalName: path.basename(originalName),
     size: buffer.length,
   }

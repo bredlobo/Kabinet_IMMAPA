@@ -16,7 +16,13 @@ export const ROLE_LABELS: Record<Role, string> = {
 
 export const ROLE_PERMISSIONS: Record<Action, Role[]> = {
   'proker.add': ['KETUA_WAKIL', 'WAKIL_KETUA', 'SEKRETARIS_INTI'],
-  'proker.status': ['KETUA_WAKIL', 'WAKIL_KETUA'],
+  'proker.status': [
+    'KETUA_WAKIL',
+    'WAKIL_KETUA',
+    'KADIV_KABINET',
+    'KETUA_WAKIL_CENDRAWAKU',
+    'WAKIL_CENDRAWAKU',
+  ],
   'surat.approve': ['KETUA_WAKIL', 'WAKIL_KETUA', 'SEKJEN', 'SEKRETARIS_INTI'],
   'surat.submit': [
     'KETUA_WAKIL',

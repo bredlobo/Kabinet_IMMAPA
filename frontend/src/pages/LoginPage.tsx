@@ -39,7 +39,7 @@ type LoginFormValues = z.infer<typeof loginSchema>
 type PasswordFormValues = z.infer<typeof passwordSchema>
 
 export function LoginPage() {
-  const { setUser } = useAuth()
+  const { setUser, activePeriod } = useAuth()
   const { notify } = useToast()
   const navigate = useNavigate()
   const tilt = useTiltParallax()
@@ -106,7 +106,7 @@ export function LoginPage() {
         <div className="my-auto max-w-lg space-y-6">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-maroon-300/30 bg-maroon-800/35 text-xs font-semibold text-maroon-300">
             <ShieldCheck size={14} />
-            Portal Internal Kabinet 2027
+            Portal Internal Kabinet {activePeriod?.id || 'IMMAPA'}
           </div>
 
           <h1 className="font-head text-4xl xl:text-[2.75rem] font-extrabold leading-tight">
@@ -142,7 +142,7 @@ export function LoginPage() {
         </div>
 
         <p className="text-xs text-white/40">
-          © 2027 Ikatan Mahasiswa Maluku dan Papua · Telkom University
+          © {activePeriod?.id || new Date().getFullYear()} Ikatan Mahasiswa Maluku dan Papua · Telkom University
         </p>
       </div>
 

@@ -13,6 +13,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useStore } from '../../context/StoreContext'
 import { useToast } from '../../context/ToastContext'
 import { units } from '../../data/mock'
+import { api } from '../../services/api'
 
 interface SuratDivisiModalProps {
   id: string
@@ -27,11 +28,10 @@ export function SuratDivisiModal({ id, onClose }: SuratDivisiModalProps) {
   const surat = store.surat.find((item) => item.id === id)
 
   const [copied, setCopied] = useState(false)
-  const [replacementFile, setReplacementFile] = useState<{
-    name: string
-    url: string
-  } | null>(null)
+  const [replacementFile, setReplacementFile] = useState<File | null>(null)
   const [replaceErr, setReplaceErr] = useState('')
+  const [uploading, setUploading] = useState(false)
+  const [downloading, setDownloading] = useState(false)
 
   if (!surat) return null
 
@@ -39,13 +39,20 @@ export function SuratDivisiModal({ id, onClose }: SuratDivisiModalProps) {
   const unitName =
     units.find((u) => u.id === surat.unitId)?.nama ?? surat.unitId
 
-  const handleDownload = () => {
+  const handleDownload = async () => {
     const filename = surat.fileName || surat.pdf || `${surat.perihal}.txt`
     if (surat.fileUrl) {
-      const a = document.createElement('a')
-      a.href = surat.fileUrl
-      a.download = filename
-      a.click()
+      setDownloading(true)
+      try {
+        await api.downloadAuthenticatedFile(surat.fileUrl, filename)
+      } catch (err) {
+        notify(
+          err instanceof Error ? err.message : 'Gagal mengunduh file surat',
+          'error',
+        )
+      } finally {
+        setDownloading(false)
+      }
       return
     }
     const content = `SURAT IMMAPA\nPerihal: ${surat.perihal}\nJenis: ${surat.jenis}\nDivisi: ${unitName}\nTujuan: ${surat.tujuan}\nStatus: ${surat.status}\nNomor: ${surat.nomor || '-'}`
@@ -62,30 +69,39 @@ export function SuratDivisiModal({ id, onClose }: SuratDivisiModalProps) {
     const file = e.target.files?.[0]
     if (!file) return
     setReplaceErr('')
-    setReplacementFile({
-      name: file.name,
-      url: URL.createObjectURL(file),
-    })
+    setReplacementFile(file)
   }
 
-  const handleReplaceAndResubmit = () => {
+  const handleReplaceAndResubmit = async () => {
     if (!replacementFile) {
       setReplaceErr(
         'Pilih file revisi baru terlebih dahulu untuk mengganti file lama.',
       )
       return
     }
-    store.replaceSuratFileAndResubmit(
-      surat.id,
-      replacementFile.name,
-      replacementFile.url,
-      user!.nama,
-    )
-    setReplacementFile(null)
-    notify(
-      'File surat berhasil diganti & diajukan kembali ke Sekretaris (status: Direview).',
-      'success',
-    )
+    setUploading(true)
+    setReplaceErr('')
+    try {
+      const uploaded = await api.uploadFile(replacementFile)
+      await store.replaceSuratFileAndResubmit(
+        surat.id,
+        uploaded.fileName,
+        uploaded.fileUrl,
+        user!.nama,
+      )
+      setReplacementFile(null)
+      notify(
+        'File surat berhasil diganti & diajukan kembali ke Sekretaris (status: Direview).',
+        'success',
+      )
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Gagal mengunggah file revisi'
+      setReplaceErr(msg)
+      notify(msg, 'error')
+    } finally {
+      setUploading(false)
+    }
   }
 
   return (
@@ -131,11 +147,12 @@ export function SuratDivisiModal({ id, onClose }: SuratDivisiModalProps) {
           </div>
           <button
             type="button"
+            disabled={downloading}
             onClick={handleDownload}
             className="btn-ghost !min-h-[34px] !px-2.5 text-xs shrink-0"
           >
             <Download size={13} />
-            Download
+            {downloading ? 'Mengunduh...' : 'Download'}
           </button>
         </div>
 
@@ -223,11 +240,12 @@ export function SuratDivisiModal({ id, onClose }: SuratDivisiModalProps) {
 
                 <button
                   type="button"
+                  disabled={uploading}
                   onClick={handleReplaceAndResubmit}
                   className="btn-crimson w-full"
                 >
-                  <RefreshCw size={16} />
-                  Ganti File &amp; Ajukan Kembali
+                  <RefreshCw size={16} className={uploading ? 'animate-spin' : ''} />
+                  {uploading ? 'Mengunggah File Revisi...' : 'Ganti File & Ajukan Kembali'}
                 </button>
               </div>
             )}

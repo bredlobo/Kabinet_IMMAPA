@@ -40,7 +40,7 @@ async function bootstrap() {
   })
 
   await app.register(multipart, {
-    limits: { fileSize: 10 * 1024 * 1024 }, // maks 10 MB untuk PDF / nota
+    limits: { fileSize: 25 * 1024 * 1024 }, // maks 25 MB (10 MB dokumen/foto, 25 MB video)
   })
 
   app.setGlobalPrefix('api')

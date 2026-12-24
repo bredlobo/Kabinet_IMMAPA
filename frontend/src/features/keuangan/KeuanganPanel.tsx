@@ -1,10 +1,13 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { Download, Plus } from 'lucide-react'
-import { Modal } from '../../components/ui'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Ban, Download, Pencil, Plus } from 'lucide-react'
+import { AuthImage } from '../../components/common/AuthFile'
+import { Badge, Field, Modal } from '../../components/ui'
 import { useAuth } from '../../context/AuthContext'
 import { useStore } from '../../context/StoreContext'
+import { useToast } from '../../context/ToastContext'
 import { api } from '../../services/api'
+import type { Transaksi } from '../../types'
 import { exportXlsx } from '../../utils/excel'
 import { formatRupiah } from '../../utils/format'
 import { TransaksiFormModal } from './TransaksiFormModal'
@@ -16,29 +19,57 @@ interface KeuanganPanelProps {
 export function KeuanganPanel({ unitId }: KeuanganPanelProps) {
   const { can, user, period } = useAuth()
   const store = useStore()
+  const { notify } = useToast()
+  const queryClient = useQueryClient()
   const [formOpen, setFormOpen] = useState(false)
+  const [editingTrx, setEditingTrx] = useState<Transaksi | null>(null)
+  const [cancellingTrx, setCancellingTrx] = useState<Transaksi | null>(null)
+  const [alasanBatal, setAlasanBatal] = useState('')
+  const [cancelSaving, setCancelSaving] = useState(false)
   const [zoomedNota, setZoomedNota] = useState('')
 
   const { data: allProkers = [] } = useQuery({
     queryKey: ['proker', period],
     queryFn: () => api.listProker(period),
+    enabled: Boolean(period),
+  })
+
+  const trxSignature = store.trx
+    .filter((t) => t.unitId === unitId)
+    .map((t) => `${t.id}:${t.nominal}:${t.tipe}:${t.dibatalkan ? 1 : 0}`)
+    .join('|')
+
+  const { data: summary } = useQuery({
+    queryKey: ['keuangan-summary', period, unitId, trxSignature],
+    queryFn: () => api.getKeuanganSummary(period, unitId),
+    enabled: Boolean(period),
   })
 
   const unitProkers = allProkers.filter((p) => p.unitId === unitId)
   const rows = store.trx.filter((t) => t.unitId === unitId)
+  const activeRows = rows.filter((t) => !t.dibatalkan)
 
-  const sumByProker = (prokerId: string, tipe: 'Masuk' | 'Keluar') =>
-    rows
+  const sumByProker = (prokerId: string, tipe: 'Masuk' | 'Keluar') => {
+    const serverProker = summary?.byProker?.[prokerId]
+    if (serverProker) {
+      return tipe === 'Masuk' ? serverProker.masuk : serverProker.keluar
+    }
+    return activeRows
       .filter((t) => t.prokerId === prokerId && t.tipe === tipe)
       .reduce((acc, t) => acc + t.nominal, 0)
+  }
 
-  const totalMasuk = rows
-    .filter((t) => t.tipe === 'Masuk')
-    .reduce((acc, t) => acc + t.nominal, 0)
-  const totalKeluar = rows
-    .filter((t) => t.tipe === 'Keluar')
-    .reduce((acc, t) => acc + t.nominal, 0)
-  const totalKas = totalMasuk - totalKeluar
+  const totalMasuk =
+    summary?.totalMasuk ??
+    activeRows
+      .filter((t) => t.tipe === 'Masuk')
+      .reduce((acc, t) => acc + t.nominal, 0)
+  const totalKeluar =
+    summary?.totalKeluar ??
+    activeRows
+      .filter((t) => t.tipe === 'Keluar')
+      .reduce((acc, t) => acc + t.nominal, 0)
+  const totalKas = summary?.saldo ?? totalMasuk - totalKeluar
 
   const handleExport = () => {
     exportXlsx(
@@ -48,6 +79,7 @@ export function KeuanganPanel({ unitId }: KeuanganPanelProps) {
         Sumber: t.tipe === 'Masuk' ? t.sumber : '-',
         Nominal: t.nominal,
         Keterangan: t.ket,
+        Status: t.dibatalkan ? `Dibatalkan (${t.alasanBatal || '-'})` : 'Aktif',
       })),
       `keuangan-${unitId}`,
     )
@@ -155,30 +187,77 @@ export function KeuanganPanel({ unitId }: KeuanganPanelProps) {
         {rows.map((trx) => (
           <li
             key={trx.id}
-            className="py-2 flex gap-2 justify-between flex-wrap"
+            className={`py-2.5 flex gap-2 justify-between items-start flex-wrap ${
+              trx.dibatalkan ? 'opacity-65' : ''
+            }`}
           >
-            <span>
-              {trx.ket}
-              <br />
-              <span className="text-xs text-muted">
+            <div className="min-w-[200px] flex-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className={trx.dibatalkan ? 'line-through text-muted' : ''}>
+                  {trx.ket}
+                </span>
+                {trx.dibatalkan && (
+                  <Badge className="bg-maroon-500/20 text-maroon-300 border border-maroon-300/40">
+                    Dibatalkan
+                  </Badge>
+                )}
+              </div>
+              <span className="text-xs text-muted block">
                 {trx.tgl}
                 {trx.tipe === 'Masuk' && trx.sumber ? ` · ${trx.sumber}` : ''}
               </span>
-            </span>
-            <span
-              className={`num font-bold ${trx.tipe === 'Keluar' ? 'text-maroon-300' : 'text-emerald-300'}`}
-            >
-              {trx.tipe === 'Keluar' ? '−' : '+'}
-              {formatRupiah(trx.nominal)}
+              {trx.dibatalkan && trx.alasanBatal && (
+                <span className="text-xs text-maroon-300 block mt-0.5">
+                  Alasan batal: {trx.alasanBatal}
+                  {trx.dibatalkanOleh ? ` (oleh ${trx.dibatalkanOleh})` : ''}
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span
+                className={`num font-bold ${
+                  trx.dibatalkan
+                    ? 'line-through text-muted'
+                    : trx.tipe === 'Keluar'
+                      ? 'text-maroon-300'
+                      : 'text-emerald-300'
+                }`}
+              >
+                {trx.tipe === 'Keluar' ? '−' : '+'}
+                {formatRupiah(trx.nominal)}
+              </span>
               {trx.nota && (
                 <button
-                  className="ml-2 underline text-navy-400 hover:text-white text-sm"
+                  className="underline text-navy-400 hover:text-white text-sm"
                   onClick={() => setZoomedNota(trx.nota)}
                 >
                   Nota
                 </button>
               )}
-            </span>
+              {can('finance.add', unitId) && !trx.dibatalkan && (
+                <>
+                  <button
+                    className="btn btn-ghost !min-h-[32px] !px-2 text-xs"
+                    title="Edit transaksi"
+                    onClick={() => setEditingTrx(trx)}
+                  >
+                    <Pencil size={13} />
+                    Edit
+                  </button>
+                  <button
+                    className="btn btn-ghost !min-h-[32px] !px-2 text-xs !text-maroon-300"
+                    title="Batalkan transaksi"
+                    onClick={() => {
+                      setCancellingTrx(trx)
+                      setAlasanBatal('')
+                    }}
+                  >
+                    <Ban size={13} />
+                    Batalkan
+                  </button>
+                </>
+              )}
+            </div>
           </li>
         ))}
       </ul>
@@ -188,18 +267,91 @@ export function KeuanganPanel({ unitId }: KeuanganPanelProps) {
           unitId={unitId}
           prokers={unitProkers}
           by={user!.nama}
-          onClose={() => setFormOpen(false)}
+          onClose={() => {
+            setFormOpen(false)
+            queryClient.invalidateQueries({ queryKey: ['keuangan-summary'] })
+          }}
         />
+      )}
+
+      {editingTrx && (
+        <TransaksiFormModal
+          unitId={unitId}
+          prokers={unitProkers}
+          by={user!.nama}
+          initial={editingTrx}
+          onClose={() => {
+            setEditingTrx(null)
+            queryClient.invalidateQueries({ queryKey: ['keuangan-summary'] })
+          }}
+        />
+      )}
+
+      {cancellingTrx && (
+        <Modal
+          title="Batalkan Transaksi"
+          onClose={() => !cancelSaving && setCancellingTrx(null)}
+        >
+          <p className="text-sm text-white/80 mb-3">
+            Transaksi tidak dihapus permanen agar jejak audit tetap terjaga.
+            Transaksi yang dibatalkan tidak dihitung dalam saldo.
+          </p>
+          <p className="text-xs text-muted mb-3">
+            <b>{cancellingTrx.ket}</b> · {cancellingTrx.tipe}{' '}
+            <span className="num">{formatRupiah(cancellingTrx.nominal)}</span>
+          </p>
+          <Field label="Alasan Pembatalan (wajib)">
+            <textarea
+              className="input min-h-[84px]"
+              placeholder="Contoh: Salah input nominal / transaksi duplikat..."
+              value={alasanBatal}
+              onChange={(e) => setAlasanBatal(e.target.value)}
+            />
+          </Field>
+          <div className="flex gap-2 mt-3">
+            <button
+              className="btn btn-ghost flex-1"
+              disabled={cancelSaving}
+              onClick={() => setCancellingTrx(null)}
+            >
+              Tutup
+            </button>
+            <button
+              className="btn btn-danger flex-1"
+              disabled={cancelSaving || alasanBatal.trim().length < 3}
+              onClick={async () => {
+                setCancelSaving(true)
+                try {
+                  await store.cancelTrx(
+                    cancellingTrx.id,
+                    alasanBatal.trim(),
+                    user!.nama,
+                  )
+                  queryClient.invalidateQueries({
+                    queryKey: ['keuangan-summary'],
+                  })
+                  notify('Transaksi berhasil dibatalkan', 'success')
+                  setCancellingTrx(null)
+                } catch {
+                  // Error sudah ditampilkan oleh StoreContext
+                } finally {
+                  setCancelSaving(false)
+                }
+              }}
+            >
+              {cancelSaving ? 'Membatalkan...' : 'Konfirmasi Batalkan'}
+            </button>
+          </div>
+        </Modal>
       )}
 
       {zoomedNota && (
         <Modal title="Foto Nota" onClose={() => setZoomedNota('')}>
           <div className="overflow-auto max-h-[70vh]">
-            <img
+            <AuthImage
               src={zoomedNota}
               alt="Foto nota"
-              className="w-full"
-              style={{ touchAction: 'pinch-zoom' }}
+              className="w-full rounded-xl"
             />
           </div>
         </Modal>

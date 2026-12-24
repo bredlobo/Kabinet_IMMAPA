@@ -31,9 +31,18 @@ const STATUS_FILTERS = [
 ]
 
 export function PublicPage() {
+  const { data: activePeriod } = useQuery({
+    queryKey: ['active-period'],
+    queryFn: () => api.getActivePeriod(),
+  })
+
+  const activePeriodId = activePeriod?.id ?? ''
+  const activePeriodLabel =
+    activePeriod?.label ?? (activePeriodId ? `Periode ${activePeriodId} (Aktif)` : 'Periode Aktif')
+
   const { data = [], isLoading } = useQuery({
-    queryKey: ['proker', '2027'],
-    queryFn: () => api.listProker('2027'),
+    queryKey: ['proker', activePeriodId],
+    queryFn: () => api.listProker(activePeriodId),
   })
 
   const [query, setQuery] = useState('')
@@ -131,7 +140,7 @@ export function PublicPage() {
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-maroon-300/30 bg-maroon-800/35 text-[11px] font-mono uppercase tracking-widest text-maroon-300 mb-2.5">
               <span className="w-1.5 h-1.5 rounded-full bg-maroon-300 animate-pulse" />
-              Portal Transparansi · Kabinet 2027
+              Portal Transparansi · Kabinet {activePeriodId || 'Aktif'}
             </div>
             <h1 className="font-head text-2xl sm:text-4xl font-extrabold tracking-tight">
               Dashboard <span className="text-shimmer">Program Kerja</span>{' '}
@@ -145,7 +154,7 @@ export function PublicPage() {
 
           <div className="flex items-center gap-2 self-start md:self-auto">
             <span className="text-xs font-mono text-white/55 px-3 py-1.5 rounded-xl border border-white/10 bg-white/[0.03]">
-              Periode 2027 (Aktif)
+              {activePeriodLabel}
             </span>
           </div>
         </div>
@@ -177,7 +186,9 @@ export function PublicPage() {
             <p className="font-head text-3xl font-extrabold text-white num">
               {notStartedCount}
             </p>
-            <p className="text-xs text-white/45 mt-1">Terjadwal tahun 2027</p>
+            <p className="text-xs text-white/45 mt-1">
+              Terjadwal periode {activePeriodId || 'aktif'}
+            </p>
           </div>
 
           <div className="card-interactive">

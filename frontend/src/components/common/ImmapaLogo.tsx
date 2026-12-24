@@ -14,7 +14,7 @@ const SIZE_MAP = {
 export function ImmapaLogo({
   size = 'md',
   showText = false,
-  subtitle = 'Kabinet 2027 · Telkom Univ',
+  subtitle = 'Kabinet IMMAPA · Telkom Univ',
 }: ImmapaLogoProps) {
   return (
     <div className="inline-flex items-center gap-3 min-w-0">

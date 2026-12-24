@@ -4,6 +4,7 @@ import { Field, Modal } from '../../components/ui'
 import { useAuth } from '../../context/AuthContext'
 import { useStore } from '../../context/StoreContext'
 import { useToast } from '../../context/ToastContext'
+import { api } from '../../services/api'
 import type { UndanganStatus } from '../../types'
 
 interface UndanganFormModalProps {
@@ -12,6 +13,7 @@ interface UndanganFormModalProps {
 
 const MIN_VIDEO_SEC = 7
 const MAX_VIDEO_SEC = 15
+const MAX_VIDEO_BYTES = 25 * 1024 * 1024
 
 function readVideoDuration(file: File): Promise<{ url: string; duration: number }> {
   return new Promise((resolve, reject) => {
@@ -45,12 +47,14 @@ export function UndanganFormModal({ onClose }: UndanganFormModalProps) {
     catatan: '',
   })
   const [video, setVideo] = useState<{
-    url: string
+    file: File
+    previewUrl: string
     name: string
     duration: number
   } | null>(null)
   const [videoErr, setVideoErr] = useState('')
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const [uploading, setUploading] = useState(false)
 
   const updateField =
     (key: keyof typeof form) =>
@@ -65,6 +69,12 @@ export function UndanganFormModal({ onClose }: UndanganFormModalProps) {
     if (!file) return
     setVideoErr('')
 
+    if (file.size > MAX_VIDEO_BYTES) {
+      setVideo(null)
+      setVideoErr('Ukuran video maksimal 25 MB.')
+      return
+    }
+
     try {
       const { url, duration } = await readVideoDuration(file)
       const rounded = Math.round(duration * 10) / 10
@@ -76,7 +86,7 @@ export function UndanganFormModal({ onClose }: UndanganFormModalProps) {
         )
         return
       }
-      setVideo({ url, name: file.name, duration: rounded })
+      setVideo({ file, previewUrl: url, name: file.name, duration: rounded })
     } catch (err) {
       setVideo(null)
       setVideoErr(
@@ -85,7 +95,7 @@ export function UndanganFormModal({ onClose }: UndanganFormModalProps) {
     }
   }
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     const nextErrors: Record<string, string> = {}
     if (!form.namaAcara.trim()) nextErrors.namaAcara = 'Nama acara wajib diisi'
     if (!form.penyelenggara.trim())
@@ -98,28 +108,44 @@ export function UndanganFormModal({ onClose }: UndanganFormModalProps) {
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0 || videoErr) return
 
-    store.addUndangan(
-      {
-        namaAcara: form.namaAcara.trim(),
-        penyelenggara: form.penyelenggara.trim(),
-        tgl: form.tgl,
-        waktu: form.waktu.trim(),
-        tempat: form.tempat.trim(),
-        perwakilan: form.perwakilan.trim(),
-        status: form.status,
-        catatan: form.catatan.trim(),
-        dokumentasi: video?.url || '',
-        videoDurasi: video?.duration,
-        publikasiIg: false,
-      },
-      user!.nama,
-    )
+    setUploading(true)
+    try {
+      let dokumentasiUrl = ''
+      if (video) {
+        const uploaded = await api.uploadFile(video.file)
+        dokumentasiUrl = uploaded.fileUrl
+      }
 
-    notify(
-      `Undangan "${form.namaAcara}" dicatat & otomatis diteruskan ke Kominfo untuk publikasi IG!`,
-      'success',
-    )
-    onClose()
+      await store.addUndangan(
+        {
+          namaAcara: form.namaAcara.trim(),
+          penyelenggara: form.penyelenggara.trim(),
+          tgl: form.tgl,
+          waktu: form.waktu.trim(),
+          tempat: form.tempat.trim(),
+          perwakilan: form.perwakilan.trim(),
+          status: form.status,
+          catatan: form.catatan.trim(),
+          dokumentasi: dokumentasiUrl,
+          videoDurasi: video ? Math.round(video.duration) : undefined,
+          publikasiIg: false,
+        },
+        user!.nama,
+      )
+
+      notify(
+        `Undangan "${form.namaAcara}" dicatat & otomatis diteruskan ke Kominfo untuk publikasi IG!`,
+        'success',
+      )
+      onClose()
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Gagal mengunggah video undangan'
+      setVideoErr(msg)
+      notify(msg, 'error')
+    } finally {
+      setUploading(false)
+    }
   }
 
   return (
@@ -226,7 +252,7 @@ export function UndanganFormModal({ onClose }: UndanganFormModalProps) {
       {video && (
         <div className="mb-3 space-y-1.5">
           <video
-            src={video.url}
+            src={video.previewUrl}
             controls
             className="w-full max-h-52 rounded-xl border border-white/15 bg-black"
           />
@@ -237,8 +263,14 @@ export function UndanganFormModal({ onClose }: UndanganFormModalProps) {
         </div>
       )}
 
-      <button className="btn-crimson w-full mt-2" onClick={handleSubmit}>
-        Simpan &amp; Teruskan ke Kominfo
+      <button
+        disabled={uploading}
+        className="btn-crimson w-full mt-2"
+        onClick={handleSubmit}
+      >
+        {uploading
+          ? 'Mengunggah Video & Menyimpan...'
+          : 'Simpan & Teruskan ke Kominfo'}
       </button>
     </Modal>
   )

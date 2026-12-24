@@ -149,25 +149,35 @@ export function MomDetailPage() {
     setNewPerson('')
   }
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const cleanedAgenda = agendaItems.map((a) => a.trim()).filter(Boolean)
-    store.updateMom(
-      mom.id,
-      {
-        nomor: canEditNomor && nomor.trim() ? nomor.trim() : mom.nomor,
-        tempat: tempat.trim(),
-        hadir,
-        izin,
-        tanpaKeterangan,
-        agenda: cleanedAgenda[0] || `Rapat ${mom.jenis}`,
-        agendaItems: cleanedAgenda.length ? cleanedAgenda : [''],
-        bahas,
-        tasks,
-      },
-      user!.nama,
-    )
-    setEditingNomor(false)
-    notify('Notulensi MOM berhasil disimpan', 'success')
+    const sanitizedTasks = tasks.map((t) => ({
+      nama: t.nama,
+      pj: t.pj,
+      tenggat: t.tenggat,
+      selesai: Boolean(t.selesai),
+    }))
+    try {
+      await store.updateMom(
+        mom.id,
+        {
+          nomor: canEditNomor && nomor.trim() ? nomor.trim() : mom.nomor,
+          tempat: tempat.trim(),
+          hadir,
+          izin,
+          tanpaKeterangan,
+          agenda: cleanedAgenda[0] || `Rapat ${mom.jenis}`,
+          agendaItems: cleanedAgenda.length ? cleanedAgenda : [''],
+          bahas,
+          tasks: sanitizedTasks,
+        },
+        user!.nama,
+      )
+      setEditingNomor(false)
+      notify('Notulensi MOM berhasil disimpan', 'success')
+    } catch {
+      // Error sudah ditampilkan oleh StoreContext
+    }
   }
 
   const handleCopyNomor = () => {
@@ -202,10 +212,34 @@ export function MomDetailPage() {
               Rapat {mom.jenis}
             </span>
             {!isReadOnly && (
-              <button onClick={handleSave} className="btn-crimson !min-h-[38px]">
-                <Save size={15} />
-                Simpan Notulensi
-              </button>
+              <>
+                <button onClick={handleSave} className="btn-crimson !min-h-[38px]">
+                  <Save size={15} />
+                  Simpan Notulensi
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (
+                      !window.confirm(
+                        `Hapus permanen MOM ${mom.nomor}? Semua tugas di dalamnya juga akan terhapus.`,
+                      )
+                    )
+                      return
+                    try {
+                      await store.deleteMom(mom.id, user!.nama)
+                      notify('MOM berhasil dihapus', 'success')
+                      navigate(-1)
+                    } catch {
+                      // Error sudah ditampilkan oleh StoreContext
+                    }
+                  }}
+                  className="btn-ghost !min-h-[38px] !px-3 text-xs !text-maroon-300"
+                >
+                  <Trash2 size={14} />
+                  Hapus MOM
+                </button>
+              </>
             )}
           </div>
         </div>

@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   ForbiddenException,
   Get,
   NotFoundException,
@@ -20,11 +21,15 @@ import { Roles } from '../../common/decorators/roles.decorator'
 import {
   CreatePosterRequestDto,
   parsePagination,
+  UpdatePosterDto,
   UpdatePosterStatusDto,
 } from '../../common/dto/app.dto'
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard'
 import { assertUnitAccess, RolesGuard } from '../../common/guards/roles.guard'
-import { assertActivePeriod } from '../../common/utils/security.utils'
+import {
+  assertActivePeriod,
+  resolvePeriodId,
+} from '../../common/utils/security.utils'
 import { PrismaService } from '../../database/prisma.service'
 
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -34,16 +39,17 @@ export class PosterController {
 
   // Kominfo melihat semua request dari seluruh divisi; divisi lain melihat request divisinya
   @Get()
-  list(
-    @Query('period') period = '2027',
+  async list(
+    @Query('period') period?: string,
     @Query('unitId') unitId?: string,
     @Query('page') page = '1',
     @Query('limit') limit = '50',
   ) {
+    const periodId = await resolvePeriodId(this.prisma, period)
     const { skip, take } = parsePagination(page, limit)
     return this.prisma.posterRequest.findMany({
       where: {
-        periodId: period,
+        periodId,
         ...(unitId && unitId !== 'kominfo' ? { unitId } : {}),
       },
       orderBy: { createdAt: 'desc' },
@@ -83,7 +89,7 @@ export class PosterController {
     }
 
     assertUnitAccess(user, body.unitId)
-    const periodId = body.periodId || '2027'
+    const periodId = await resolvePeriodId(this.prisma, body.periodId)
     await assertActivePeriod(this.prisma, periodId)
 
     const created = await this.prisma.posterRequest.create({
@@ -165,5 +171,132 @@ export class PosterController {
     })
 
     return updated
+  }
+
+  @Roles(
+    Role.KETUA_WAKIL,
+    Role.SEKJEN,
+    Role.SEKRETARIS_INTI,
+    Role.KADIV_KABINET,
+    Role.DIVISI,
+  )
+  @Patch(':id')
+  async update(
+    @CurrentUser() user: JwtUser,
+    @Param('id') id: string,
+    @Body() body: UpdatePosterDto,
+  ) {
+    const existing = await this.prisma.posterRequest.findUnique({
+      where: { id },
+    })
+    if (!existing) {
+      throw new NotFoundException('Request desain tidak ditemukan')
+    }
+
+    const isKominfo = user.memberships.some((m) => m.unitId === 'kominfo')
+    if (!isKominfo) {
+      assertUnitAccess(user, existing.unitId)
+    }
+    await assertActivePeriod(this.prisma, existing.periodId)
+
+    const nextKebutuhan = body.kebutuhanDesain ?? existing.kebutuhanDesain
+    if (!nextKebutuhan.length) {
+      throw new BadRequestException('Pilih minimal satu kebutuhan desain')
+    }
+    const nextUkuran =
+      body.ukuranBanner !== undefined
+        ? body.ukuranBanner.trim()
+        : existing.ukuranBanner
+    if (nextKebutuhan.includes('Banner') && !nextUkuran) {
+      throw new BadRequestException(
+        'Ukuran banner wajib diisi jika memilih kebutuhan Banner',
+      )
+    }
+
+    const updated = await this.prisma.posterRequest.update({
+      where: { id },
+      data: {
+        jabatan:
+          body.jabatan !== undefined ? body.jabatan.trim() : existing.jabatan,
+        namaLengkap:
+          body.namaLengkap !== undefined
+            ? body.namaLengkap.trim()
+            : existing.namaLengkap,
+        noTelp:
+          body.noTelp !== undefined ? body.noTelp.trim() : existing.noTelp,
+        namaKegiatan:
+          body.namaKegiatan !== undefined
+            ? body.namaKegiatan.trim()
+            : existing.namaKegiatan,
+        detailKegiatan:
+          body.detailKegiatan !== undefined
+            ? body.detailKegiatan.trim()
+            : existing.detailKegiatan,
+        jenisKegiatan: body.jenisKegiatan ?? existing.jenisKegiatan,
+        timeline:
+          body.timeline !== undefined
+            ? body.timeline.trim()
+            : existing.timeline,
+        lokasi:
+          body.lokasi !== undefined ? body.lokasi.trim() : existing.lokasi,
+        kebutuhanDesain: nextKebutuhan,
+        ukuranBanner: nextKebutuhan.includes('Banner') ? nextUkuran : '',
+        temaJudul:
+          body.temaJudul !== undefined
+            ? body.temaJudul.trim()
+            : existing.temaJudul,
+        caption:
+          body.caption !== undefined
+            ? body.caption.trim() || 'Nyusul'
+            : existing.caption,
+      },
+    })
+
+    await this.prisma.activityLog.create({
+      data: {
+        periodId: existing.periodId,
+        by: user.nama,
+        aksi: `Edit request desain "${updated.namaKegiatan}" (${existing.unitId})`,
+        modul: 'Kominfo',
+      },
+    })
+
+    return updated
+  }
+
+  @Roles(
+    Role.KETUA_WAKIL,
+    Role.SEKJEN,
+    Role.SEKRETARIS_INTI,
+    Role.KADIV_KABINET,
+    Role.DIVISI,
+  )
+  @Delete(':id')
+  async remove(@CurrentUser() user: JwtUser, @Param('id') id: string) {
+    const existing = await this.prisma.posterRequest.findUnique({
+      where: { id },
+    })
+    if (!existing) {
+      throw new NotFoundException('Request desain tidak ditemukan')
+    }
+
+    const isKominfo = user.memberships.some((m) => m.unitId === 'kominfo')
+    if (!isKominfo) {
+      assertUnitAccess(user, existing.unitId)
+    }
+    await assertActivePeriod(this.prisma, existing.periodId)
+
+    await this.prisma.posterRequest.delete({ where: { id } })
+
+    await this.prisma.activityLog.create({
+      data: {
+        periodId: existing.periodId,
+        by: user.nama,
+        aksi: `Hapus request desain "${existing.namaKegiatan}" (${existing.unitId})`,
+        modul: 'Kominfo',
+      },
+    })
+
+    return { ok: true, id }
   }
 }

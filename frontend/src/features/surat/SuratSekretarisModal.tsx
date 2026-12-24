@@ -13,6 +13,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useStore } from '../../context/StoreContext'
 import { useToast } from '../../context/ToastContext'
 import { units } from '../../data/mock'
+import { api } from '../../services/api'
 import type { Surat, SuratStatus } from '../../types'
 
 interface SuratSekretarisModalProps {
@@ -47,18 +48,29 @@ export function SuratSekretarisModal({
   const displayStatus =
     surat.status === 'Direview' ? 'Perlu Dicek' : surat.status
 
-  const transitionTo = (status: SuratStatus, extra: Partial<Surat> = {}) => {
-    store.setSuratStatus(id, status, actor, extra)
-    notify(`Status surat diubah menjadi ${status}`, 'success')
+  const transitionTo = async (
+    status: SuratStatus,
+    extra: Partial<Surat> = {},
+  ) => {
+    try {
+      await store.setSuratStatus(id, status, actor, extra)
+      notify(`Status surat diubah menjadi ${status}`, 'success')
+    } catch {
+      // Error sudah ditampilkan oleh StoreContext
+    }
   }
 
-  const handleDownload = () => {
+  const handleDownload = async () => {
     const filename = surat.fileName || surat.pdf || `${surat.perihal}.txt`
     if (surat.fileUrl) {
-      const a = document.createElement('a')
-      a.href = surat.fileUrl
-      a.download = filename
-      a.click()
+      try {
+        await api.downloadAuthenticatedFile(surat.fileUrl, filename)
+      } catch (err) {
+        notify(
+          err instanceof Error ? err.message : 'Gagal mengunduh file surat',
+          'error',
+        )
+      }
       return
     }
     const content = `SURAT IMMAPA\nPerihal: ${surat.perihal}\nJenis: ${surat.jenis}\nDivisi: ${unitName}\nTujuan: ${surat.tujuan}\nStatus: ${surat.status}\nNomor: ${surat.nomor || '-'}`

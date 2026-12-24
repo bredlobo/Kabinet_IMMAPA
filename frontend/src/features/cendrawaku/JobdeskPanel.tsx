@@ -63,32 +63,36 @@ export function JobdeskPanel({ unitId }: JobdeskPanelProps) {
     return true
   })
 
-  const handleCreate = () => {
+  const handleCreate = async () => {
     if (!form.judul.trim()) {
       setFormError('Judul job desk wajib diisi')
       return
     }
-    store.addJobdesk(
-      {
-        unitId,
-        judul: form.judul.trim(),
-        deskripsi: form.deskripsi.trim(),
-        pj: form.pj.trim(),
-        tenggat: form.tenggat,
-        status: form.status,
-      },
-      user!.nama,
-    )
-    notify(`Job desk "${form.judul.trim()}" ditambahkan`, 'success')
-    setForm({
-      judul: '',
-      deskripsi: '',
-      pj: '',
-      tenggat: '',
-      status: 'Belum Dikerjakan',
-    })
-    setFormError('')
-    setModalOpen(false)
+    try {
+      await store.addJobdesk(
+        {
+          unitId,
+          judul: form.judul.trim(),
+          deskripsi: form.deskripsi.trim(),
+          pj: form.pj.trim(),
+          tenggat: form.tenggat,
+          status: form.status,
+        },
+        user!.nama,
+      )
+      notify(`Job desk "${form.judul.trim()}" ditambahkan`, 'success')
+      setForm({
+        judul: '',
+        deskripsi: '',
+        pj: '',
+        tenggat: '',
+        status: 'Belum Dikerjakan',
+      })
+      setFormError('')
+      setModalOpen(false)
+    } catch {
+      // Error sudah ditampilkan oleh StoreContext
+    }
   }
 
   return (

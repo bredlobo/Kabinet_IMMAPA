@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useStore } from '../../context/StoreContext'
 import { useToast } from '../../context/ToastContext'
 import { units } from '../../data/mock'
+import { api } from '../../services/api'
 
 interface SuratFormModalProps {
   unitId?: string
@@ -41,11 +42,10 @@ export function SuratFormModal({ unitId, onClose }: SuratFormModalProps) {
     tujuan: '',
     ket: '',
   })
-  const [uploadedFile, setUploadedFile] = useState<{
-    name: string
-    url: string
-  } | null>(null)
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [errors, setErrors] = useState<SuratFormErrors>({})
+  const [uploading, setUploading] = useState(false)
+  const [uploadError, setUploadError] = useState('')
 
   const updateField =
     (key: keyof typeof form) =>
@@ -58,38 +58,48 @@ export function SuratFormModal({ unitId, onClose }: SuratFormModalProps) {
   const handleFilePick = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
-    setUploadedFile({
-      name: file.name,
-      url: URL.createObjectURL(file),
-    })
+    setUploadError('')
+    setSelectedFile(file)
   }
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     const nextErrors: SuratFormErrors = {}
     if (!form.jenis.trim()) nextErrors.jenis = 'Jenis surat wajib diisi'
     if (!form.perihal.trim()) nextErrors.perihal = 'Perihal wajib diisi'
     if (!form.tujuan.trim()) nextErrors.tujuan = 'Tujuan wajib diisi'
-    if (!uploadedFile) nextErrors.file = 'File surat wajib diunggah'
+    if (!selectedFile) nextErrors.file = 'File surat wajib diunggah'
 
     setErrors(nextErrors)
-    if (Object.keys(nextErrors).length > 0 || !uploadedFile) return
+    if (Object.keys(nextErrors).length > 0 || !selectedFile) return
 
-    store.addSurat(
-      {
-        ...form,
-        jenis: form.jenis.trim(),
-        fileName: uploadedFile.name,
-        fileUrl: uploadedFile.url,
-        revisiKe: 0,
-      },
-      user!.nama,
-    )
+    setUploading(true)
+    setUploadError('')
+    try {
+      const uploaded = await api.uploadFile(selectedFile)
+      await store.addSurat(
+        {
+          ...form,
+          jenis: form.jenis.trim(),
+          fileName: uploaded.fileName,
+          fileUrl: uploaded.fileUrl,
+          revisiKe: 0,
+        },
+        user!.nama,
+      )
 
-    notify(
-      'Surat berhasil diunggah & masuk ke dashboard Sekretaris untuk dicek.',
-      'success',
-    )
-    onClose()
+      notify(
+        'Surat berhasil diunggah & masuk ke dashboard Sekretaris untuk dicek.',
+        'success',
+      )
+      onClose()
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Gagal mengunggah file surat'
+      setUploadError(msg)
+      notify(msg, 'error')
+    } finally {
+      setUploading(false)
+    }
   }
 
   return (
@@ -153,7 +163,7 @@ export function SuratFormModal({ unitId, onClose }: SuratFormModalProps) {
         <label className="btn-ghost w-full justify-start border-dashed border-navy-400/45">
           <FileUp size={17} className="text-navy-400 shrink-0" />
           <span className="truncate">
-            {uploadedFile ? uploadedFile.name : 'Pilih file surat untuk diunggah'}
+            {selectedFile ? selectedFile.name : 'Pilih file surat untuk diunggah'}
           </span>
           <input
             type="file"
@@ -162,10 +172,15 @@ export function SuratFormModal({ unitId, onClose }: SuratFormModalProps) {
             onChange={handleFilePick}
           />
         </label>
-        {uploadedFile && (
+        {selectedFile && (
           <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-emerald-300">
             <FileText size={13} />
-            Siap diunggah: <span className="num">{uploadedFile.name}</span>
+            Siap diunggah: <span className="num">{selectedFile.name}</span>
+          </p>
+        )}
+        {uploadError && (
+          <p role="alert" className="mt-1.5 text-xs font-semibold text-maroon-300">
+            {uploadError}
           </p>
         )}
       </Field>
@@ -179,8 +194,14 @@ export function SuratFormModal({ unitId, onClose }: SuratFormModalProps) {
         />
       </Field>
 
-      <button className="btn-crimson w-full mt-2" onClick={handleSubmit}>
-        Upload &amp; Ajukan ke Sekretaris
+      <button
+        disabled={uploading}
+        className="btn-crimson w-full mt-2"
+        onClick={handleSubmit}
+      >
+        {uploading
+          ? 'Mengunggah File & Mengajukan...'
+          : 'Upload & Ajukan ke Sekretaris'}
       </button>
     </Modal>
   )

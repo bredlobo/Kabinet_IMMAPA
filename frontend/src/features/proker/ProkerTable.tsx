@@ -20,7 +20,7 @@ interface ProkerTableProps {
 }
 
 export function ProkerTable({ unitId }: ProkerTableProps) {
-  const { period, can, user } = useAuth()
+  const { period, can, user, readOnly } = useAuth()
   const store = useStore()
   const { notify } = useToast()
   const queryClient = useQueryClient()
@@ -29,11 +29,17 @@ export function ProkerTable({ unitId }: ProkerTableProps) {
   const [deleteTarget, setDeleteTarget] = useState<Proker | null>(null)
   const [deleting, setDeleting] = useState(false)
 
-  const canManageProker = can('proker.status')
+  const canEditDeleteProker = Boolean(
+    !readOnly &&
+      user?.memberships.some(
+        (m) => m.role === 'KETUA_WAKIL' || m.role === 'WAKIL_KETUA',
+      ),
+  )
 
   const { data = [], isLoading } = useQuery({
     queryKey: ['proker', period],
     queryFn: () => api.listProker(period),
+    enabled: Boolean(period),
   })
 
   const rows = unitId ? data.filter((p) => p.unitId === unitId) : data
@@ -43,9 +49,16 @@ export function ProkerTable({ unitId }: ProkerTableProps) {
     nama: string,
     status: ProkerStatus,
   ) => {
-    await api.setStatus(id, status)
-    queryClient.invalidateQueries({ queryKey: ['proker'] })
-    notify(`Status "${nama}" diperbarui ke ${status}`, 'success')
+    try {
+      await api.setStatus(id, status)
+      queryClient.invalidateQueries({ queryKey: ['proker'] })
+      notify(`Status "${nama}" diperbarui ke ${status}`, 'success')
+    } catch (err) {
+      notify(
+        err instanceof Error ? err.message : 'Gagal mengubah status proker',
+        'error',
+      )
+    }
   }
 
   const handleDeleteProker = async () => {
@@ -138,7 +151,7 @@ export function ProkerTable({ unitId }: ProkerTableProps) {
               </div>
               <div className="flex items-center gap-2">
                 <div className="flex-1">
-                  {canManageProker ? (
+                  {can('proker.status', proker.unitId) ? (
                     <select
                       aria-label={`Status ${proker.nama}`}
                       className="input !min-h-[40px] text-xs"
@@ -171,7 +184,7 @@ export function ProkerTable({ unitId }: ProkerTableProps) {
                   <Users size={14} />
                   Panitia
                 </Link>
-                {canManageProker && (
+                {canEditDeleteProker && (
                   <>
                     <button
                       type="button"
@@ -229,7 +242,7 @@ export function ProkerTable({ unitId }: ProkerTableProps) {
                   </td>
                   <td className="py-3 px-3 text-white/65">{proker.tempat}</td>
                   <td className="py-3 px-3">
-                    {canManageProker ? (
+                    {can('proker.status', proker.unitId) ? (
                       <select
                         aria-label={`Status ${proker.nama}`}
                         className="input !min-h-[38px] max-w-[180px]"
@@ -263,7 +276,7 @@ export function ProkerTable({ unitId }: ProkerTableProps) {
                         <Users size={14} />
                         Panitia
                       </Link>
-                      {canManageProker && (
+                      {canEditDeleteProker && (
                         <>
                           <button
                             type="button"

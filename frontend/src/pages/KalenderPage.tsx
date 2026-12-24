@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useStore } from '../context/StoreContext'
+import { useToast } from '../context/ToastContext'
 import { HOLIDAYS_2027 } from '../data/holidays2027'
 import { units } from '../data/mock'
 import { RapatFormModal } from '../features/kalender/RapatFormModal'
@@ -37,20 +38,39 @@ const EVENT_BADGE_CLASS: Record<CalendarEventType, string> = {
 const WEEKDAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
 
 export function KalenderPage() {
-  const { can, period } = useAuth()
+  const { can, period, user } = useAuth()
   const store = useStore()
+  const { notify } = useToast()
 
-  const [month, setMonth] = useState(new Date(2027, 4, 1))
+  const initialYear = parseInt(period, 10)
+  const [month, setMonth] = useState(
+    () =>
+      new Date(
+        Number.isFinite(initialYear) ? initialYear : new Date().getFullYear(),
+        new Date().getMonth(),
+        1,
+      ),
+  )
+
+  useEffect(() => {
+    const parsed = parseInt(period, 10)
+    if (Number.isFinite(parsed) && parsed !== month.getFullYear()) {
+      setMonth(new Date(parsed, month.getMonth(), 1))
+    }
+  }, [period])
+
   const [view, setView] = useState<'Bulanan' | 'Mingguan'>('Bulanan')
   const [weekIndex, setWeekIndex] = useState(0)
   const [typeFilter, setTypeFilter] = useState('')
   const [unitFilter, setUnitFilter] = useState('')
   const [addRapatOpen, setAddRapatOpen] = useState(false)
+  const [editingRapat, setEditingRapat] = useState<Rapat | null>(null)
   const [momInit, setMomInit] = useState<MomInitialData | null>(null)
 
   const { data: prokers = [] } = useQuery({
     queryKey: ['proker', period],
     queryFn: () => api.listProker(period),
+    enabled: Boolean(period),
   })
 
   const events: CalendarEvent[] = []
@@ -351,13 +371,39 @@ export function KalenderPage() {
                 {ev.type}
               </span>
               <span className="flex-1">{ev.label}</span>
-              {can('rapat.add') && ev.rapat && ev.date <= today && (
-                <button
-                  className="underline text-navy-400 hover:text-white"
-                  onClick={() => openMomFromRapat(ev.rapat)}
-                >
-                  Buat MOM
-                </button>
+              {can('rapat.add') && ev.rapat && (
+                <div className="flex items-center gap-2">
+                  {ev.date <= today && (
+                    <button
+                      className="underline text-navy-400 hover:text-white text-xs"
+                      onClick={() => openMomFromRapat(ev.rapat)}
+                    >
+                      Buat MOM
+                    </button>
+                  )}
+                  <button
+                    className="btn btn-ghost !min-h-[30px] !px-2 text-xs"
+                    onClick={() => setEditingRapat(ev.rapat!)}
+                  >
+                    <Pencil size={12} />
+                    Edit
+                  </button>
+                  <button
+                    className="btn btn-ghost !min-h-[30px] !px-2 text-xs !text-maroon-300"
+                    onClick={async () => {
+                      if (!window.confirm(`Hapus jadwal rapat "${ev.rapat!.judul}"?`)) return
+                      try {
+                        await store.deleteRapat(ev.rapat!.id, user!.nama)
+                        notify('Jadwal rapat berhasil dihapus', 'success')
+                      } catch {
+                        // handled by store
+                      }
+                    }}
+                  >
+                    <Trash2 size={12} />
+                    Hapus
+                  </button>
+                </div>
               )}
             </li>
           ))}
@@ -366,6 +412,12 @@ export function KalenderPage() {
 
       {addRapatOpen && (
         <RapatFormModal onClose={() => setAddRapatOpen(false)} />
+      )}
+      {editingRapat && (
+        <RapatFormModal
+          initial={editingRapat}
+          onClose={() => setEditingRapat(null)}
+        />
       )}
       {momInit && (
         <MomFormModal initialData={momInit} onClose={() => setMomInit(null)} />

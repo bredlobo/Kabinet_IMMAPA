@@ -170,6 +170,7 @@ model Surat {
   period Period @relation(fields: [periodId], references: [id])
   unit   Unit   @relation(fields: [unitId], references: [id])
 
+  @@unique([periodId, nomor])
   @@index([periodId, status])
   @@index([periodId, unitId])
 }
@@ -230,18 +231,23 @@ model Rapat {
 }
 
 model Transaksi {
-  id        String   @id @default(cuid())
-  periodId  String
-  unitId    String
-  prokerId  String?
-  tipe      String   // "Masuk" | "Keluar"
-  sumber    String   @default("") // Hanya diisi untuk tipe "Masuk"
-  tgl       String
-  nominal   Int
-  ket       String
-  nota      String
-  by        String
-  createdAt DateTime @default(now())
+  id             String    @id @default(cuid())
+  periodId       String
+  unitId         String
+  prokerId       String?
+  tipe           String    // "Masuk" | "Keluar"
+  sumber         String    @default("") // Hanya diisi untuk tipe "Masuk"
+  tgl            String
+  nominal        Int
+  ket            String
+  nota           String
+  by             String
+  dibatalkan     Boolean   @default(false)
+  alasanBatal    String?
+  dibatalkanAt   DateTime?
+  dibatalkanOleh String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   period Period  @relation(fields: [periodId], references: [id])
   unit   Unit    @relation(fields: [unitId], references: [id])
@@ -315,6 +321,8 @@ model UndanganEksternal {
   status        String   @default("Hadir") // "Akan Dihadiri" | "Hadir" | "Tidak Hadir"
   catatan       String   @default("")
   dokumentasi   String   @default("")
+  videoDurasi   Int?
+  publikasiIg   Boolean  @default(false)
   by            String
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt

@@ -1,11 +1,18 @@
 import { useRef, useState } from 'react'
-import { Copy, Download, KeyRound, Trash2, Upload } from 'lucide-react'
+import { Copy, Download, KeyRound, Pencil, Trash2, Upload } from 'lucide-react'
 import { Badge, Field, Modal, Tabs } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { useStore } from '../context/StoreContext'
 import { useToast } from '../context/ToastContext'
-import { periods, units } from '../data/mock'
-import type { MasterItem, MasterItemKey, Role } from '../types'
+import { units } from '../data/mock'
+import { api } from '../services/api'
+import type {
+  ImportMembersResult,
+  MasterItem,
+  MasterItemKey,
+  Member,
+  Role,
+} from '../types'
 import { downloadMemberTemplate, readMembersXlsx } from '../utils/excel'
 
 const LOG_MODULES = ['Surat', 'MOM', 'Keuangan', 'Anggota', 'Kalender']
@@ -103,7 +110,8 @@ function MasterItemList({
 }
 
 export function PengaturanPage() {
-  const { can, user, readOnly } = useAuth()
+  const { can, user, setUser, periods, activePeriod, refreshPeriods, readOnly } =
+    useAuth()
   const store = useStore()
   const { notify } = useToast()
 
@@ -231,6 +239,16 @@ export function PengaturanPage() {
     password: string
   } | null>(null)
   const [closeStep, setCloseStep] = useState(0)
+  const [closeForm, setCloseForm] = useState({
+    newPeriodId: '',
+    newPeriodLabel: '',
+    adminNim: '',
+    adminNama: '',
+    adminPassword: '',
+    confirmationText: '',
+  })
+  const [closeError, setCloseError] = useState('')
+  const [closingPeriod, setClosingPeriod] = useState(false)
   const [logFilter, setLogFilter] = useState('')
   const [addMemberOpen, setAddMemberOpen] = useState(false)
   const [newMember, setNewMember] = useState<{
@@ -244,6 +262,18 @@ export function PengaturanPage() {
     role: defaultNewRole,
     unitId: defaultNewUnitId,
   })
+  const [editMemberTarget, setEditMemberTarget] = useState<{
+    nim: string
+    nama: string
+    role: Role
+    unitId: string
+  } | null>(null)
+  const [editMemberError, setEditMemberError] = useState('')
+  const [savingEditMember, setSavingEditMember] = useState(false)
+  const [importingExcel, setImportingExcel] = useState(false)
+  const [importResult, setImportResult] = useState<ImportMembersResult | null>(
+    null,
+  )
   const [memberError, setMemberError] = useState('')
   const [savingMember, setSavingMember] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<{
@@ -252,6 +282,34 @@ export function PengaturanPage() {
   } | null>(null)
   const [deletingMember, setDeletingMember] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  const openEditMember = (member: Member) => {
+    const first = member.memberships?.[0]
+    setEditMemberTarget({
+      nim: member.nim,
+      nama: member.nama,
+      role: first?.role ?? 'DIVISI',
+      unitId: first?.unitId ?? 'senbud',
+    })
+    setEditMemberError('')
+  }
+
+  const openClosePeriodModal = () => {
+    const currentNum = parseInt(activePeriod?.id || '', 10)
+    const suggestedId = Number.isFinite(currentNum)
+      ? String(currentNum + 1)
+      : String(new Date().getFullYear() + 1)
+    setCloseForm({
+      newPeriodId: suggestedId,
+      newPeriodLabel: `Periode ${suggestedId} (Aktif)`,
+      adminNim: '',
+      adminNama: '',
+      adminPassword: '',
+      confirmationText: '',
+    })
+    setCloseError('')
+    setCloseStep(1)
+  }
 
   if (!tabs.length) {
     return (
@@ -302,22 +360,46 @@ export function PengaturanPage() {
                   </button>
                   <button
                     className="btn btn-ghost"
-                    disabled={readOnly}
+                    disabled={readOnly || importingExcel}
                     onClick={() => fileInputRef.current?.click()}
                   >
                     <Upload size={18} />
-                    Impor Excel
+                    {importingExcel ? 'Mengimpor...' : 'Impor Excel'}
                   </button>
                 </>
               )}
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".xlsx"
+                accept=".xlsx,.xls"
                 className="sr-only"
                 onChange={async (e) => {
                   const file = e.target.files?.[0]
-                  if (file) store.importMembers(await readMembersXlsx(file))
+                  e.target.value = ''
+                  if (!file) return
+                  setImportingExcel(true)
+                  try {
+                    const rows = await readMembersXlsx(file)
+                    if (!rows.length) {
+                      notify('File Excel tidak berisi baris data', 'error')
+                      return
+                    }
+                    const res = await store.importMembers(rows, user!.nama)
+                    setImportResult(res)
+                    notify(
+                      `Impor selesai: ${res.created} berhasil, ${res.failedCount} gagal`,
+                      res.failedCount > 0 ? 'info' : 'success',
+                    )
+                  } catch (err) {
+                    notify(
+                      err instanceof Error
+                        ? err.message
+                        : 'Gagal mengimpor file Excel',
+                      'error',
+                    )
+                  } finally {
+                    setImportingExcel(false)
+                  }
                 }}
               />
             </div>
@@ -352,6 +434,16 @@ export function PengaturanPage() {
                   </div>
                   {canModify && (
                     <>
+                      {hasFullSettings && (
+                        <button
+                          className="btn btn-ghost"
+                          disabled={readOnly}
+                          onClick={() => openEditMember(member)}
+                        >
+                          <Pencil size={16} />
+                          Ubah Peran
+                        </button>
+                      )}
                       <button
                         className="btn btn-ghost"
                         disabled={readOnly}
@@ -422,20 +514,35 @@ export function PengaturanPage() {
 
         {currentTab === 'Periode' && (
           <>
-            <ul className="mb-3">
+            <ul className="mb-3 divide-y divide-white/10">
               {periods.map((item) => (
-                <li key={item.id} className="py-2">
-                  {item.label}
+                <li
+                  key={item.id}
+                  className="py-2 flex items-center justify-between gap-2"
+                >
+                  <span>{item.label}</span>
+                  <Badge
+                    className={
+                      item.active
+                        ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/40'
+                        : 'bg-white/[0.06] text-white/60 border border-white/15'
+                    }
+                  >
+                    {item.active ? 'Aktif' : 'Arsip'}
+                  </Badge>
                 </li>
               ))}
             </ul>
-            <button
-              className="btn btn-danger"
-              disabled={readOnly}
-              onClick={() => setCloseStep(1)}
-            >
-              Tutup Periode & Mulai Periode Baru
-            </button>
+            {(roles.includes('KETUA_WAKIL') ||
+              roles.includes('WAKIL_KETUA')) && (
+              <button
+                className="btn btn-danger"
+                disabled={readOnly}
+                onClick={openClosePeriodModal}
+              >
+                Tutup Periode &amp; Mulai Periode Baru
+              </button>
+            )}
           </>
         )}
 
@@ -788,40 +895,387 @@ export function PengaturanPage() {
         </Modal>
       )}
 
+      {editMemberTarget && (
+        <Modal
+          title={`Ubah Peran & Divisi (${editMemberTarget.nim})`}
+          onClose={() => !savingEditMember && setEditMemberTarget(null)}
+        >
+          <Field label="Nama Lengkap">
+            <input
+              className="input"
+              value={editMemberTarget.nama}
+              onChange={(e) =>
+                setEditMemberTarget({
+                  ...editMemberTarget,
+                  nama: e.target.value,
+                })
+              }
+            />
+          </Field>
+          <Field label="Peran / Hak Akses">
+            <select
+              className="input"
+              value={editMemberTarget.role}
+              onChange={(e) => {
+                const role = e.target.value as Role
+                const preset = ROLE_OPTIONS.find((r) => r.value === role)
+                setEditMemberTarget({
+                  ...editMemberTarget,
+                  role,
+                  unitId: preset?.defaultUnit || 'senbud',
+                })
+              }}
+            >
+              {ROLE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+
+          {(editMemberTarget.role === 'DIVISI' ||
+            editMemberTarget.role === 'KADIV_KABINET') && (
+            <Field label="Pilih Divisi">
+              <select
+                className="input"
+                value={editMemberTarget.unitId}
+                onChange={(e) =>
+                  setEditMemberTarget({
+                    ...editMemberTarget,
+                    unitId: e.target.value,
+                  })
+                }
+              >
+                {DIVISI_UNITS.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.nama}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+
+          {(editMemberTarget.role === 'KADIV_CENDRAWAKU' ||
+            editMemberTarget.role === 'CENDRAWAKU') && (
+            <Field label="Pilih Divisi Cendrawaku">
+              <select
+                className="input"
+                value={editMemberTarget.unitId}
+                onChange={(e) =>
+                  setEditMemberTarget({
+                    ...editMemberTarget,
+                    unitId: e.target.value,
+                  })
+                }
+              >
+                {CENDRAWAKU_SUBDIVISIONS.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.nama}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+
+          {editMemberError && (
+            <p className="text-xs font-semibold text-maroon-300 mb-3">
+              {editMemberError}
+            </p>
+          )}
+
+          <button
+            disabled={savingEditMember}
+            className="btn-crimson w-full"
+            onClick={async () => {
+              if (!editMemberTarget.nama.trim()) {
+                setEditMemberError('Nama lengkap wajib diisi')
+                return
+              }
+              setEditMemberError('')
+              setSavingEditMember(true)
+              try {
+                await store.updateMember(
+                  editMemberTarget.nim,
+                  {
+                    nama: editMemberTarget.nama.trim(),
+                    role: editMemberTarget.role,
+                    unitId: editMemberTarget.unitId,
+                  },
+                  user!.nama,
+                )
+                notify(
+                  `Peran & divisi ${editMemberTarget.nama} berhasil diperbarui`,
+                  'success',
+                )
+                setEditMemberTarget(null)
+              } catch (err) {
+                setEditMemberError(
+                  err instanceof Error
+                    ? err.message
+                    : 'Gagal memperbarui peran anggota',
+                )
+              } finally {
+                setSavingEditMember(false)
+              }
+            }}
+          >
+            {savingEditMember ? 'Menyimpan...' : 'Simpan Perubahan'}
+          </button>
+        </Modal>
+      )}
+
+      {importResult && (
+        <Modal
+          title="Laporan Impor Anggota Excel"
+          onClose={() => setImportResult(null)}
+        >
+          <div className="grid grid-cols-3 gap-2 mb-3 text-center">
+            <div className="rounded-xl bg-white/[0.04] border border-white/10 p-2.5">
+              <p className="text-xs text-muted">Total Baris</p>
+              <p className="text-lg font-extrabold num">{importResult.total}</p>
+            </div>
+            <div className="rounded-xl bg-emerald-500/10 border border-emerald-400/30 p-2.5">
+              <p className="text-xs text-emerald-300">Berhasil</p>
+              <p className="text-lg font-extrabold num text-emerald-300">
+                {importResult.created}
+              </p>
+            </div>
+            <div className="rounded-xl bg-maroon-500/15 border border-maroon-300/30 p-2.5">
+              <p className="text-xs text-maroon-300">Gagal</p>
+              <p className="text-lg font-extrabold num text-maroon-300">
+                {importResult.failedCount}
+              </p>
+            </div>
+          </div>
+
+          {importResult.created > 0 && (
+            <p className="text-xs text-white/75 bg-white/[0.04] border border-white/10 rounded-xl p-2.5 mb-3">
+              Password sementara akun baru:{' '}
+              <b className="num text-white">{importResult.tempPassword}</b>{' '}
+              (wajib diganti saat login pertama).
+            </p>
+          )}
+
+          {importResult.failed.length > 0 && (
+            <div className="max-h-60 overflow-y-auto border border-white/10 rounded-xl">
+              <table className="w-full text-xs">
+                <thead className="bg-white/[0.05] text-left text-muted">
+                  <tr>
+                    <th className="p-2">Baris</th>
+                    <th className="p-2">NIM</th>
+                    <th className="p-2">Nama</th>
+                    <th className="p-2">Alasan Gagal</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {importResult.failed.map((f, idx) => (
+                    <tr key={idx} className="border-t border-white/10">
+                      <td className="p-2 num">{f.row}</td>
+                      <td className="p-2 num">{f.nim || '-'}</td>
+                      <td className="p-2">{f.nama || '-'}</td>
+                      <td className="p-2 text-maroon-300">{f.reason}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          <button
+            className="btn w-full mt-3"
+            onClick={() => setImportResult(null)}
+          >
+            Tutup Laporan
+          </button>
+        </Modal>
+      )}
+
       {closeStep > 0 && (
         <Modal
           title={`Tutup Periode (langkah ${closeStep}/2)`}
-          onClose={() => setCloseStep(0)}
+          onClose={() => !closingPeriod && setCloseStep(0)}
         >
           {closeStep === 1 ? (
             <>
-              <ul className="list-disc pl-5 text-sm space-y-1">
-                <li>Periode lama menjadi arsip (hanya baca).</li>
+              <ul className="list-disc pl-5 text-sm space-y-1.5 text-white/80">
                 <li>
-                  Nomor surat reset ke <span className="num">001</span>.
+                  Periode aktif saat ini (<b>{activePeriod?.id || '-'}</b>) akan
+                  diarsipkan menjadi hanya baca (read-only).
                 </li>
-                <li>Akun pengurus lama dinonaktifkan.</li>
+                <li>
+                  Periode baru akan dibuat dengan nomor surat &amp; MOM di-reset
+                  ke <span className="num">000</span> (mulai{' '}
+                  <span className="num">001</span>).
+                </li>
+                <li>Seluruh akun pengurus lama akan dinonaktifkan.</li>
+                <li>
+                  Anda wajib menentukan <b>1 akun Admin / Ketua Umum baru</b>{' '}
+                  agar tidak ada yang terkunci di luar sistem.
+                </li>
               </ul>
               <button
-                className="btn w-full mt-3"
+                className="btn w-full mt-4"
                 onClick={() => setCloseStep(2)}
               >
-                Saya paham, lanjut
+                Saya paham, lanjut isi periode &amp; admin baru
               </button>
             </>
           ) : (
-            <>
-              <p className="text-accent font-semibold">
-                Tindakan ini tidak bisa dibatalkan. (Simulasi: tidak ada data
-                yang diubah.)
-              </p>
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-2 gap-2">
+                <Field label="ID Periode Baru">
+                  <input
+                    className="input num"
+                    placeholder="Contoh: 2028"
+                    value={closeForm.newPeriodId}
+                    onChange={(e) =>
+                      setCloseForm({
+                        ...closeForm,
+                        newPeriodId: e.target.value,
+                        newPeriodLabel: `Periode ${e.target.value} (Aktif)`,
+                      })
+                    }
+                  />
+                </Field>
+                <Field label="Label Periode Baru">
+                  <input
+                    className="input"
+                    value={closeForm.newPeriodLabel}
+                    onChange={(e) =>
+                      setCloseForm({
+                        ...closeForm,
+                        newPeriodLabel: e.target.value,
+                      })
+                    }
+                  />
+                </Field>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <Field label="NIM Admin / Ketua Baru">
+                  <input
+                    className="input num"
+                    inputMode="numeric"
+                    maxLength={15}
+                    placeholder="8–15 digit angka"
+                    value={closeForm.adminNim}
+                    onChange={(e) =>
+                      setCloseForm({
+                        ...closeForm,
+                        adminNim: e.target.value.replace(/\D/g, '').slice(0, 15),
+                      })
+                    }
+                  />
+                </Field>
+                <Field label="Nama Lengkap Admin Baru">
+                  <input
+                    className="input"
+                    placeholder="Nama Ketua Umum baru"
+                    value={closeForm.adminNama}
+                    onChange={(e) =>
+                      setCloseForm({ ...closeForm, adminNama: e.target.value })
+                    }
+                  />
+                </Field>
+              </div>
+
+              <Field label="Password Admin Baru (opsional, min. 8 karakter — kosong = 12345678)">
+                <input
+                  type="password"
+                  className="input"
+                  placeholder="Kosongkan untuk default 12345678"
+                  value={closeForm.adminPassword}
+                  onChange={(e) =>
+                    setCloseForm({
+                      ...closeForm,
+                      adminPassword: e.target.value,
+                    })
+                  }
+                />
+              </Field>
+
+              <Field label='Ketik "TUTUP PERIODE" untuk konfirmasi'>
+                <input
+                  className="input font-mono uppercase"
+                  placeholder="TUTUP PERIODE"
+                  value={closeForm.confirmationText}
+                  onChange={(e) =>
+                    setCloseForm({
+                      ...closeForm,
+                      confirmationText: e.target.value,
+                    })
+                  }
+                />
+              </Field>
+
+              {closeError && (
+                <p className="text-xs font-semibold text-maroon-300">
+                  {closeError}
+                </p>
+              )}
+
               <button
-                className="btn btn-danger w-full mt-3"
-                onClick={() => setCloseStep(0)}
+                disabled={closingPeriod}
+                className="btn btn-danger w-full mt-2"
+                onClick={async () => {
+                  if (
+                    closeForm.confirmationText.trim().toUpperCase() !==
+                    'TUTUP PERIODE'
+                  ) {
+                    setCloseError('Ketik persis "TUTUP PERIODE" untuk konfirmasi')
+                    return
+                  }
+                  if (!/^\d{8,15}$/.test(closeForm.adminNim)) {
+                    setCloseError('NIM admin baru harus 8–15 digit angka')
+                    return
+                  }
+                  if (!closeForm.adminNama.trim()) {
+                    setCloseError('Nama admin baru wajib diisi')
+                    return
+                  }
+                  if (
+                    closeForm.adminPassword &&
+                    closeForm.adminPassword.length < 8
+                  ) {
+                    setCloseError('Password admin baru minimal 8 karakter')
+                    return
+                  }
+
+                  setCloseError('')
+                  setClosingPeriod(true)
+                  try {
+                    const res = await api.closePeriod({
+                      newPeriodId: closeForm.newPeriodId.trim(),
+                      newPeriodLabel: closeForm.newPeriodLabel.trim(),
+                      confirmationText: closeForm.confirmationText.trim(),
+                      adminNim: closeForm.adminNim.trim(),
+                      adminNama: closeForm.adminNama.trim(),
+                      adminPassword: closeForm.adminPassword.trim() || undefined,
+                    })
+                    await refreshPeriods()
+                    notify(
+                      `Periode ${res.newPeriod.id} dibuka! Silakan login dengan admin baru (${res.admin.nim}).`,
+                      'success',
+                    )
+                    setCloseStep(0)
+                    setUser(null)
+                  } catch (err) {
+                    setCloseError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Gagal menutup periode',
+                    )
+                  } finally {
+                    setClosingPeriod(false)
+                  }
+                }}
               >
-                Konfirmasi Tutup Periode
+                {closingPeriod
+                  ? 'Memproses Tutup Periode...'
+                  : 'Konfirmasi Tutup Periode'}
               </button>
-            </>
+            </div>
           )}
         </Modal>
       )}

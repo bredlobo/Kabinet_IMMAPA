@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CheckCircle2, Clock, Loader, Phone } from 'lucide-react'
+import { CheckCircle2, Clock, Loader, Pencil, Phone, Trash2 } from 'lucide-react'
 import { Badge, Field, Modal } from '../../components/ui'
 import { useAuth } from '../../context/AuthContext'
 import { useStore } from '../../context/StoreContext'
@@ -19,11 +19,21 @@ export function PosterDetailModal({
   onClose,
 }: PosterDetailModalProps) {
   const store = useStore()
-  const { user, readOnly } = useAuth()
+  const { user, readOnly, canEditUnit } = useAuth()
   const { notify } = useToast()
 
   const item = store.posters.find((p) => p.id === id)
   const [catatan, setCatatan] = useState(item?.catatanKominfo || '')
+  const [editing, setEditing] = useState(false)
+  const [savingEdit, setSavingEdit] = useState(false)
+  const [editForm, setEditForm] = useState({
+    namaKegiatan: item?.namaKegiatan || '',
+    temaJudul: item?.temaJudul || '',
+    timeline: item?.timeline || '',
+    lokasi: item?.lokasi || '',
+    detailKegiatan: item?.detailKegiatan || '',
+    caption: item?.caption || 'Nyusul',
+  })
 
   if (!item) return null
 
@@ -34,6 +44,9 @@ export function PosterDetailModal({
       user?.memberships.some(
         (m) => m.unitId === '*' || m.unitId === 'kominfo',
       ),
+  )
+  const canEditOrDelete = Boolean(
+    !readOnly && (canEditUnit(item.unitId) || canManageStatus),
   )
 
   const handleStatus = (status: PosterStatus) => {
@@ -166,6 +179,138 @@ export function PosterDetailModal({
                 Selesai
               </button>
             </div>
+          </div>
+        )}
+
+        {editing && (
+          <div className="pt-3 border-t border-white/10 space-y-2">
+            <Field label="Nama Kegiatan">
+              <input
+                className="input"
+                value={editForm.namaKegiatan}
+                onChange={(e) =>
+                  setEditForm({ ...editForm, namaKegiatan: e.target.value })
+                }
+              />
+            </Field>
+            <Field label="Tema / Judul">
+              <input
+                className="input"
+                value={editForm.temaJudul}
+                onChange={(e) =>
+                  setEditForm({ ...editForm, temaJudul: e.target.value })
+                }
+              />
+            </Field>
+            <div className="grid grid-cols-2 gap-2">
+              <Field label="Timeline">
+                <input
+                  className="input"
+                  value={editForm.timeline}
+                  onChange={(e) =>
+                    setEditForm({ ...editForm, timeline: e.target.value })
+                  }
+                />
+              </Field>
+              <Field label="Lokasi">
+                <input
+                  className="input"
+                  value={editForm.lokasi}
+                  onChange={(e) =>
+                    setEditForm({ ...editForm, lokasi: e.target.value })
+                  }
+                />
+              </Field>
+            </div>
+            <Field label="Detail Kegiatan">
+              <textarea
+                className="input"
+                rows={2}
+                value={editForm.detailKegiatan}
+                onChange={(e) =>
+                  setEditForm({ ...editForm, detailKegiatan: e.target.value })
+                }
+              />
+            </Field>
+            <Field label="Caption">
+              <textarea
+                className="input"
+                rows={2}
+                value={editForm.caption}
+                onChange={(e) =>
+                  setEditForm({ ...editForm, caption: e.target.value })
+                }
+              />
+            </Field>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className="btn-ghost flex-1 text-xs"
+                onClick={() => setEditing(false)}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={savingEdit}
+                className="btn flex-1 text-xs"
+                onClick={async () => {
+                  setSavingEdit(true)
+                  try {
+                    await store.updatePoster(item.id, editForm, user!.nama)
+                    notify('Request desain berhasil diperbarui', 'success')
+                    setEditing(false)
+                  } catch {
+                    // handled by store
+                  } finally {
+                    setSavingEdit(false)
+                  }
+                }}
+              >
+                {savingEdit ? 'Menyimpan...' : 'Simpan Perubahan'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {canEditOrDelete && !editing && (
+          <div className="pt-2 border-t border-white/10 flex gap-2">
+            <button
+              type="button"
+              className="btn-ghost flex-1 text-xs"
+              onClick={() => {
+                setEditForm({
+                  namaKegiatan: item.namaKegiatan,
+                  temaJudul: item.temaJudul,
+                  timeline: item.timeline,
+                  lokasi: item.lokasi,
+                  detailKegiatan: item.detailKegiatan,
+                  caption: item.caption || 'Nyusul',
+                })
+                setEditing(true)
+              }}
+            >
+              <Pencil size={14} />
+              Edit Request
+            </button>
+            <button
+              type="button"
+              className="btn-ghost !text-maroon-300 text-xs"
+              onClick={async () => {
+                if (!window.confirm(`Hapus request desain "${item.namaKegiatan}"?`))
+                  return
+                try {
+                  await store.deletePoster(item.id, user!.nama)
+                  notify('Request desain berhasil dihapus', 'success')
+                  onClose()
+                } catch {
+                  // handled by store
+                }
+              }}
+            >
+              <Trash2 size={14} />
+              Hapus
+            </button>
           </div>
         )}
       </div>
